@@ -79,6 +79,36 @@ Repo hiện đã có sẵn dữ liệu để demo/chạy ngay:
 
 Lưu ý: luồng dữ liệu Docker mặc định sẽ nạp từ `data_final/`.
 
+## 🗂️ Tách riêng 3 nhánh dữ liệu để triển khai độc lập
+
+Repo đã có sẵn 3 thư mục theo đúng 3 nhánh pipeline tại `data_deploy/`:
+
+- `data_deploy/pipeline_a/`:
+  nhánh A (Wikipedia/DBpedia): `viwiki_extracted_100mb.ttl` + `ontology_dbpedia.ttl`.
+- `data_deploy/pipeline_b/`:
+  nhánh B (Wikidata-first clone): `vidbpedia_clone_core.ttl` + `ontology_dbpedia.ttl`.
+- `data_deploy/pipeline_c/`:
+  nhánh C (overlay sameAs): `viwiki_extracted_100mb.ttl` + `viwiki_sameas_wikidata_overlay.ttl` + `ontology_dbpedia.ttl`.
+
+Triển khai riêng từng nhánh bằng biến môi trường `DATA_DIR` (không cần sửa `docker-compose.yml`):
+
+```bash
+# Nhánh A
+DATA_DIR=/app/data_deploy/pipeline_a docker compose up -d
+
+# Nhánh B
+DATA_DIR=/app/data_deploy/pipeline_b docker compose up -d
+
+# Nhánh C
+DATA_DIR=/app/data_deploy/pipeline_c docker compose up -d
+```
+
+Trên PowerShell:
+
+```powershell
+$env:DATA_DIR="/app/data_deploy/pipeline_a"; docker compose up -d
+```
+
 ## 🧱 Hướng dẫn tạo dữ liệu (các bước)
 
 ### Pipeline A - Từ dump Wikipedia tiếng Việt
@@ -140,7 +170,7 @@ python build_kg_wiki/enrich_viwiki_sameas_wikidata.py --max-unique 5000
 
 ### Cách 1 (khuyên dùng): để Docker tự import
 
-1) Đặt file `.ttl` vào thư mục `data_final/`.
+1) Đặt file `.ttl` vào thư mục `data_final/` (hoặc một thư mục khác rồi gán `DATA_DIR`).
 2) Chạy:
 
 ```bash

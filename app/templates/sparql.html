@@ -160,44 +160,45 @@ const PAGE_SIZE = 25;
 
 const EXAMPLES = {
   cities: `PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX dbo:  <http://dbpedia.org/ontology/>
 
 SELECT ?entity ?label ?type WHERE {
   ?entity rdfs:label ?label ;
-          rdf:type ?type .
+          a ?type .
   FILTER(lang(?label) = "vi")
-  FILTER(
-    CONTAINS(LCASE(STR(?type)), "city") ||
-    CONTAINS(LCASE(STR(?type)), "populatedplace") ||
-    CONTAINS(LCASE(STR(?type)), "administrativeregion")
-  )
+  VALUES ?type { dbo:City dbo:PopulatedPlace dbo:AdministrativeRegion dbo:Settlement }
 }
+ORDER BY ?label
 LIMIT 20`,
 
   persons: `PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX dbo:  <http://dbpedia.org/ontology/>
 
 SELECT ?person ?label ?type WHERE {
   ?person rdfs:label ?label ;
-          rdf:type ?type .
+          a ?type .
   FILTER(lang(?label) = "vi")
-  FILTER(CONTAINS(LCASE(STR(?type)), "person"))
+  VALUES ?type { dbo:Person dbo:Royalty }
 }
+ORDER BY ?label
 LIMIT 20`,
 
-  hanoi: `PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-PREFIX vidb: <http://vi.dbpedia.org/resource/>
-
-DESCRIBE vidb:Hà_Nội`,
+  hanoi: `DESCRIBE <http://www.wikidata.org/entity/Q1858>`,
 
   sameas: `PREFIX owl:  <http://www.w3.org/2002/07/owl#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX dbr:  <http://dbpedia.org/resource/>
 
 SELECT ?entity ?label ?sameAs WHERE {
   ?entity rdfs:label ?label .
-  OPTIONAL { ?entity owl:sameAs ?sameAs . }
+  ?entity owl:sameAs ?sameAs .
   FILTER(lang(?label) = "vi")
+  FILTER(
+    STRSTARTS(STR(?sameAs), STR(dbr:)) ||
+    STRSTARTS(STR(?sameAs), "http://www.wikidata.org/entity/")
+  )
 }
+ORDER BY ?label
 LIMIT 20`,
 
   all: `PREFIX owl:  <http://www.w3.org/2002/07/owl#>

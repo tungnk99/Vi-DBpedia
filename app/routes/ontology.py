@@ -28,16 +28,20 @@ async def ontology_home(
         page = total_pages
     offset = (page - 1) * page_size
     classes = gs.get_ontology_classes(limit=page_size, offset=offset, keyword=keyword or None)
+    total_predicates = gs.get_ontology_predicate_count(keyword=keyword or None)
+    predicates = gs.get_ontology_predicates(limit=120, offset=0, keyword=keyword or None)
 
     return templates.TemplateResponse("ontology.html", {
         "request": request,
         "title": "Ontology Browser – VI-DBPedia",
         "classes": classes,
+        "predicates": predicates,
         "query": q,
         "page": page,
         "page_size": page_size,
         "total_pages": total_pages,
         "total_classes": total_classes,
+        "total_predicates": total_predicates,
         "selected": None,
         "ontology_graph_enabled": _graph_enabled(),
     })
@@ -60,16 +64,20 @@ async def ontology_class(
         page = total_pages
     offset = (page - 1) * page_size
     classes = gs.get_ontology_classes(limit=page_size, offset=offset, keyword=keyword or None)
+    total_predicates = gs.get_ontology_predicate_count(keyword=keyword or None)
+    predicates = gs.get_ontology_predicates(limit=120, offset=0, keyword=keyword or None)
     selected = gs.get_ontology_class_detail(uri)
     return templates.TemplateResponse("ontology.html", {
         "request": request,
         "title": "Ontology Class – VI-DBPedia",
         "classes": classes,
+        "predicates": predicates,
         "query": q,
         "page": page,
         "page_size": page_size,
         "total_pages": total_pages,
         "total_classes": total_classes,
+        "total_predicates": total_predicates,
         "selected": selected,
         "ontology_graph_enabled": _graph_enabled(),
     })

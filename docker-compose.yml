@@ -30,7 +30,7 @@ services:
     environment:
       - FUSEKI_URL=http://fuseki:3030/ds/data?default
       - FUSEKI_PING=http://fuseki:3030/$/ping
-      - DATA_DIR=/app/data_final
+      - DATA_DIR=${DATA_DIR:-/app/data_deploy/pipeline_b}
     command: >
       bash -c "
         pip install --quiet requests &&

@@ -260,6 +260,37 @@
       font-size: 0.88rem;
       font-weight: 600;
     }
+    .ontology-tabs {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .ontology-tab-btn {
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      background: #f8fafc;
+      color: #334155;
+      padding: 0.38rem 0.75rem;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .ontology-tab-btn:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+    .ontology-tab-btn.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #fff;
+    }
+    .ontology-tab-panel {
+      display: none;
+    }
+    .ontology-tab-panel.active {
+      display: block;
+    }
     #ontology-graph:fullscreen {
       position: relative;
       background:
@@ -411,14 +442,6 @@
       Chỉ hiển thị quan hệ có trong RDF/OWL; click node rồi <code>Expand</code> để tải thêm lân cận.
     </p>
   </section>
-  {% else %}
-  <section class="card" style="margin-bottom:1.5rem; padding:1rem 1.25rem;">
-    <h2 class="section-title"><i class="ph ph-graph"></i> Ontology Graph View</h2>
-    <p class="result-count" style="margin:0;">
-      Tạm tắt visual graph để giảm tải hệ thống.
-      Bật lại bằng cách set biến môi trường <code>ONTOLOGY_GRAPH_ENABLED=1</code> rồi restart server.
-    </p>
-  </section>
   {% endif %}
 
   {% if selected %}
@@ -474,49 +497,78 @@
 
   <section class="card" style="padding:0;">
     <div class="editor-toolbar">
-      <span class="editor-label"><i class="ph ph-list-bullets"></i> Ontology Classes ({{ total_classes }})</span>
-    </div>
-    <div class="ontology-class-grid">
-      {% for c in classes %}
-      <a class="ontology-class-card" href="/ontology/class?uri={{ c.uri | urlencode }}&q={{ query | urlencode }}&page={{ page }}&page_size={{ page_size }}">
-        <div class="ontology-class-top">
-          <div class="ontology-class-name">{{ c.label }}</div>
-          <div class="ontology-class-badge">{{ "{:,}".format(c.instances) }}</div>
-        </div>
-        <div class="ontology-class-uri">{{ c.uri }}</div>
-        <div class="ontology-class-actions">
-          <span>Xem class</span>
-          <span><i class="ph ph-arrow-right"></i></span>
-        </div>
-      </a>
-      {% endfor %}
-    </div>
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; padding:0.85rem 1rem; border-top:1px solid var(--border-color); flex-wrap:wrap;">
-      <div class="result-count">
-        Trang {{ page }} / {{ total_pages }} • Hiển thị {{ classes | length }} trên {{ total_classes }} class
+      <span class="editor-label"><i class="ph ph-list-bullets"></i> Ontology Explorer</span>
+      <div class="ontology-tabs">
+        <button type="button" class="ontology-tab-btn active" data-tab-target="classes-panel">
+          Entities ({{ total_classes }})
+        </button>
+        <button type="button" class="ontology-tab-btn" data-tab-target="predicates-panel">
+          Predicates ({{ total_predicates }})
+        </button>
       </div>
-      <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
-        {% if page > 1 %}
-        <a class="btn btn-sm" href="/ontology?q={{ query | urlencode }}&page={{ page - 1 }}&page_size={{ page_size }}">Prev</a>
-        {% else %}
-        <span class="btn btn-sm" style="opacity:.5; pointer-events:none;">Prev</span>
-        {% endif %}
+    </div>
 
-        {% set start_page = [1, page - 2] | max %}
-        {% set end_page = [total_pages, page + 2] | min %}
-        {% for p in range(start_page, end_page + 1) %}
-          {% if p == page %}
-          <span class="btn btn-sm btn-primary">{{ p }}</span>
-          {% else %}
-          <a class="btn btn-sm" href="/ontology?q={{ query | urlencode }}&page={{ p }}&page_size={{ page_size }}">{{ p }}</a>
-          {% endif %}
+    <div id="classes-panel" class="ontology-tab-panel active">
+      <div class="ontology-class-grid">
+        {% for c in classes %}
+        <a class="ontology-class-card" href="/ontology/class?uri={{ c.uri | urlencode }}&q={{ query | urlencode }}&page={{ page }}&page_size={{ page_size }}">
+          <div class="ontology-class-top">
+            <div class="ontology-class-name">{{ c.label }}</div>
+            <div class="ontology-class-badge">{{ "{:,}".format(c.instances) }}</div>
+          </div>
+          <div class="ontology-class-uri">{{ c.uri }}</div>
+          <div class="ontology-class-actions">
+            <span>Xem class</span>
+            <span><i class="ph ph-arrow-right"></i></span>
+          </div>
+        </a>
         {% endfor %}
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; padding:0.85rem 1rem; border-top:1px solid var(--border-color); flex-wrap:wrap;">
+        <div class="result-count">
+          Trang {{ page }} / {{ total_pages }} • Hiển thị {{ classes | length }} trên {{ total_classes }} class
+        </div>
+        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+          {% if page > 1 %}
+          <a class="btn btn-sm" href="/ontology?q={{ query | urlencode }}&page={{ page - 1 }}&page_size={{ page_size }}">Prev</a>
+          {% else %}
+          <span class="btn btn-sm" style="opacity:.5; pointer-events:none;">Prev</span>
+          {% endif %}
 
-        {% if page < total_pages %}
-        <a class="btn btn-sm" href="/ontology?q={{ query | urlencode }}&page={{ page + 1 }}&page_size={{ page_size }}">Next</a>
-        {% else %}
-        <span class="btn btn-sm" style="opacity:.5; pointer-events:none;">Next</span>
-        {% endif %}
+          {% set start_page = [1, page - 2] | max %}
+          {% set end_page = [total_pages, page + 2] | min %}
+          {% for p in range(start_page, end_page + 1) %}
+            {% if p == page %}
+            <span class="btn btn-sm btn-primary">{{ p }}</span>
+            {% else %}
+            <a class="btn btn-sm" href="/ontology?q={{ query | urlencode }}&page={{ p }}&page_size={{ page_size }}">{{ p }}</a>
+            {% endif %}
+          {% endfor %}
+
+          {% if page < total_pages %}
+          <a class="btn btn-sm" href="/ontology?q={{ query | urlencode }}&page={{ page + 1 }}&page_size={{ page_size }}">Next</a>
+          {% else %}
+          <span class="btn btn-sm" style="opacity:.5; pointer-events:none;">Next</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div id="predicates-panel" class="ontology-tab-panel">
+      <div class="ontology-class-grid">
+        {% for p in predicates %}
+        <a class="ontology-class-card" href="{{ p.uri }}" target="_blank" rel="noopener">
+          <div class="ontology-class-top">
+            <div class="ontology-class-name">{{ p.label }}</div>
+            <div class="ontology-class-badge">{{ "{:,}".format(p.usage) }}</div>
+          </div>
+          <div class="ontology-class-uri">{{ p.uri }}</div>
+          <div class="ontology-class-actions">
+            <span>Mở predicate</span>
+            <span><i class="ph ph-arrow-square-out"></i></span>
+          </div>
+        </a>
+        {% endfor %}
       </div>
     </div>
   </section>
@@ -524,6 +576,19 @@
 {% endblock %}
 
 {% block scripts %}
+<script>
+document.querySelectorAll('.ontology-tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const targetId = btn.getAttribute('data-tab-target');
+    if (!targetId) return;
+    document.querySelectorAll('.ontology-tab-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.ontology-tab-panel').forEach((p) => p.classList.remove('active'));
+    btn.classList.add('active');
+    const panel = document.getElementById(targetId);
+    if (panel) panel.classList.add('active');
+  });
+});
+</script>
 {% if ontology_graph_enabled %}
 <script src="https://unpkg.com/vis-network@9.1.9/dist/vis-network.min.js"></script>
 <script>

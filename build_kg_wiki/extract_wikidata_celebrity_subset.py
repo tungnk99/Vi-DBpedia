@@ -16,7 +16,7 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_VIETNAM_CORE_JSON = SCRIPT_DIR / "seeds" / "vietnam_core_wikidata.json"
 from typing import Iterable
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 import httpx
 from rdflib import Graph, Literal, Namespace, URIRef
@@ -400,14 +400,21 @@ def add_sameas_dbpedia_sitelinks(clone: Graph, qid_to_titles: dict[str, tuple[st
     """Thêm owl:sameAs từ thực thể Wikidata tới URI DBpedia (en + vi) khi có sitelink."""
     en_base = "http://dbpedia.org/resource/"
     vi_base = "http://vi.dbpedia.org/resource/"
+
+    def to_dbpedia_resource_name(title: str) -> str:
+        # Keep DBpedia-style underscore for spaces, then percent-encode unsafe chars.
+        # This avoids invalid IRIs when titles contain quotes or punctuation.
+        normalized = title.strip().replace(" ", "_")
+        return quote(normalized, safe="!$&'()*+,;=:@._~-")
+
     for qid, (en_t, vi_t) in qid_to_titles.items():
         subj = URIRef(f"{WD}{qid}")
         if en_t:
-            name = en_t.strip().replace(" ", "_")
+            name = to_dbpedia_resource_name(en_t)
             if name:
                 clone.add((subj, OWL.sameAs, URIRef(en_base + name)))
         if vi_t:
-            name = vi_t.strip().replace(" ", "_")
+            name = to_dbpedia_resource_name(vi_t)
             if name:
                 clone.add((subj, OWL.sameAs, URIRef(vi_base + name)))
 

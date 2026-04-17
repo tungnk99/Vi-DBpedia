@@ -54,45 +54,6 @@
   </div>
 </section>
 
-<!-- ══ FEATURED: danh nhân & địa danh (ưu tiên hiển thị) ═══════ -->
-<section class="featured-section featured-section--home" aria-labelledby="featured-heading">
-  <div class="container">
-    <div class="section-header">
-      <h2 id="featured-heading">Khám phá tri thức Việt Nam</h2>
-      <p class="section-lead">Danh nhân lịch sử và địa danh trọng điểm trong cơ sở dữ liệu</p>
-      <div class="featured-pills" role="list">
-        <span class="featured-pill featured-pill--figure" role="listitem">Danh nhân lịch sử</span>
-        <span class="featured-pill featured-pill--place" role="listitem">Địa danh trọng điểm</span>
-      </div>
-    </div>
-    <div class="cards-grid cards-grid--featured">
-      {% for e in featured %}
-      <a href="/resource/{{ e.name | urlencode }}" class="entity-card {{ e.card_class }}" id="card-{{ loop.index }}">
-        {% if e.depiction %}
-        <div class="card-img" style="background-image: url('{{ e.depiction }}')">
-          <span class="card-type-badge">{{ e.type_icon }} {{ e.type_label }}</span>
-        </div>
-        {% else %}
-        <div class="card-img card-img-placeholder">
-          <span style="font-size:3rem">{{ e.type_icon }}</span>
-          <span class="card-type-badge">{{ e.type_label }}</span>
-        </div>
-        {% endif %}
-        <div class="card-body">
-          <h3 class="card-title">{{ e.label_vi }}</h3>
-          <p class="card-desc">{{ e.comment }}</p>
-        </div>
-      </a>
-      {% endfor %}
-    </div>
-    <div class="section-cta">
-      <a href="/search" class="btn btn-outline">
-        <i class="ph ph-list"></i> Xem tất cả entities
-      </a>
-    </div>
-  </div>
-</section>
-
 <!-- ══ STATS ══════════════════════════════════════════════════ -->
 <section class="stats-section">
   <div class="container">
