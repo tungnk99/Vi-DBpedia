@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container search-page">
+
+  <!-- ══ HEADER ════════════════════════════════════════════════ -->
+  <div class="search-header">
+    <h1>
+      {% if query %}
+        Kết quả cho <span class="gradient-text">"{{ query }}"</span>
+      {% else %}
+        Tìm kiếm Entities
+      {% endif %}
+    </h1>
+    {% if results %}
+    <span class="result-count">{{ results | length }} kết quả</span>
+    {% endif %}
+  </div>
+
+  <!-- ══ SEARCH BAR ════════════════════════════════════════════ -->
+  <form class="search-bar-form" action="/search" method="get" id="search-form">
+    <div class="search-wrap large">
+      <i class="ph ph-magnifying-glass search-icon"></i>
+      <input
+        type="text" name="q"
+        value="{{ query }}"
+        placeholder="Nhập tên entity tiếng Việt… (VD: Hà Nội, Phở, Hồ Chí Minh)"
+        id="search-input"
+        autocomplete="off"
+        autofocus
+      >
+      <button type="submit" class="btn-search">
+        <i class="ph ph-magnifying-glass"></i> Tìm
+      </button>
+    </div>
+  </form>
+
+  <!-- ══ SUGGESTED SEARCHES ════════════════════════════════════ -->
+  {% if not query %}
+  <div class="suggestions">
+    <p class="sug-label">Gợi ý tìm kiếm:</p>
+    <div class="sug-tags">
+      {% for s in suggestions %}
+      <a href="/search?q={{ s | urlencode }}" class="sug-tag">🔎 {{ s }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- ══ RESULTS ════════════════════════════════════════════════ -->
+  {% if query and not results %}
+  <div class="no-results">
+    <div class="no-results-icon">🔍</div>
+    <h2>Không tìm thấy kết quả</h2>
+    <p>Không có entity nào khớp với "<strong>{{ query }}</strong>"</p>
+    <p>Thử tìm kiếm: <a href="/search?q=Hà+Nội">Hà Nội</a>, <a href="/search?q=Việt+Nam">Việt Nam</a></p>
+  </div>
+  {% endif %}
+
+  {% if results %}
+  <div class="results-list" id="results-list">
+    {% for r in results %}
+    <a href="/resource/{{ r.name | urlencode }}" class="result-item" id="result-{{ loop.index }}">
+      <!-- Hình ảnh nhỏ -->
+      <div class="result-img-wrap">
+        {% if r.depiction %}
+        <div class="result-img" style="background-image:url('{{ r.depiction }}')"></div>
+        {% else %}
+        <div class="result-img result-img-placeholder">
+          {{ r.types[0][0] if r.types else '📚' }}
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Nội dung -->
+      <div class="result-content">
+        <div class="result-top">
+          <h3 class="result-title">{{ r.label_vi or r.name_decoded or r.name }}</h3>
+          <div class="result-types">
+            {% for icon, label in r.types[:2] %}
+            <span class="type-badge sm">{{ icon }} {{ label }}</span>
+            {% endfor %}
+          </div>
+        </div>
+        <p class="result-desc">{{ r.comment or 'Không có mô tả.' }}</p>
+        <div class="result-uri">
+          <i class="ph ph-link"></i>
+          <span>{{ r.uri }}</span>
+        </div>
+      </div>
+
+      <div class="result-arrow">
+        <i class="ph ph-caret-right"></i>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

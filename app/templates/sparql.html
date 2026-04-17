@@ -1,0 +1,492 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container sparql-page">
+
+  <div class="sparql-header">
+    <h1><i class="ph ph-terminal"></i> SPARQL Endpoint</h1>
+    <p>Query cơ sở dữ liệu VI-DBPedia bằng SPARQL 1.1. Endpoint: <code>POST /sparql</code></p>
+  </div>
+
+  <!-- ══ EDITOR + EXAMPLES ════════════════════════════════════ -->
+  <div class="sparql-layout">
+    <aside class="sparql-sidebar">
+      <div class="card">
+        <h3><i class="ph ph-lightbulb"></i> Query mẫu</h3>
+        <div class="example-list">
+
+          <button class="example-btn" onclick="loadExample('cities')" id="ex-cities">
+            🏙️ Danh sách thành phố
+          </button>
+          <button class="example-btn" onclick="loadExample('persons')" id="ex-persons">
+            👤 Nhân vật lịch sử
+          </button>
+          <button class="example-btn" onclick="loadExample('hanoi')" id="ex-hanoi">
+            🔍 Chi tiết Hà Nội
+          </button>
+          <button class="example-btn" onclick="loadExample('sameas')" id="ex-sameas">
+            🔗 Liên kết ngoài (sameAs)
+          </button>
+          <button class="example-btn" onclick="loadExample('all')" id="ex-all">
+            📋 Tất cả classes
+          </button>
+        </div>
+      </div>
+
+    </aside>
+
+    <div class="sparql-main">
+      <form method="post" action="/sparql" id="sparql-form">
+        <input type="hidden" name="fmt" id="fmt-input" value="{{ selected_fmt or 'html' }}">
+        <div class="editor-card card">
+          <div class="editor-toolbar">
+            <span class="editor-label"><i class="ph ph-code"></i> SPARQL Query</span>
+            <div class="editor-actions">
+              <button type="button" class="btn-icon" onclick="clearEditor()" title="Xoá">
+                <i class="ph ph-trash"></i>
+              </button>
+              <button type="button" class="btn-icon" onclick="copyQuery()" title="Sao chép">
+                <i class="ph ph-copy"></i>
+              </button>
+            </div>
+          </div>
+          <textarea
+            name="query" id="sparql-editor"
+            rows="12"
+            spellcheck="false"
+          >{{ default_query }}</textarea>
+          <div class="editor-footer">
+            <span class="char-count" id="char-count">0 ký tự</span>
+            <div class="editor-submit">
+              <div class="fmt-tabs" role="group" aria-label="Output format">
+                <button type="button" data-fmt="html" class="fmt-btn {% if (selected_fmt or 'html') == 'html' %}active{% endif %}">HTML</button>
+                <button type="button" data-fmt="turtle" class="fmt-btn {% if selected_fmt == 'turtle' %}active{% endif %}">Turtle</button>
+                <button type="button" data-fmt="jsonld" class="fmt-btn {% if selected_fmt == 'jsonld' %}active{% endif %}">JSON-LD</button>
+                <button type="button" data-fmt="rdf" class="fmt-btn {% if selected_fmt == 'rdf' %}active{% endif %}" title="N-Triples (s p o .)">RDF</button>
+                <button type="button" data-fmt="xml" class="fmt-btn {% if selected_fmt == 'xml' %}active{% endif %}">XML</button>
+              </div>
+              <button type="submit" class="btn btn-primary" id="run-btn">
+                <i class="ph ph-play"></i> Chạy Query
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <!-- ══ RESULTS ══════════════════════════════════════════ -->
+      <div class="results-card card" id="results-card" {% if results is none %}style="display:none"{% endif %}>
+        {% if results is not none %}
+        {% if error %}
+        <div class="sparql-error">
+          <i class="ph ph-warning"></i>
+          <strong>Lỗi SPARQL:</strong> {{ error }}
+        </div>
+        {% elif results.results %}
+        <div class="results-toolbar">
+          <span class="results-count">
+            <i class="ph ph-rows"></i> {{ results.results | length }} dòng kết quả
+          </span>
+          <button class="btn-sm btn-ghost" onclick="downloadCSV()">
+            <i class="ph ph-download"></i> Tải CSV
+          </button>
+        </div>
+        <div class="table-wrap">
+          <table class="sparql-table" id="sparql-results-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                {% for v in results.vars %}
+                <th>?{{ v }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in results.results %}
+              <tr>
+                <td class="row-num">{{ loop.index }}</td>
+                {% for v in results.vars %}
+                <td class="sparql-cell">
+                  {% if v in row %}
+                    {% if row[v].type == 'uri' %}
+                      {% set uri_val = row[v].value %}
+                      {% if 'vi.dbpedia.org/resource/' in uri_val %}
+                        <a href="/resource/{{ uri_val.split('/')[-1] | urlencode }}" class="sparql-link internal">
+                          <i class="ph ph-link"></i> {{ uri_val.split('/')[-1] | replace('_',' ') }}
+                        </a>
+                      {% else %}
+                        <a href="{{ uri_val }}" target="_blank" class="sparql-link external">
+                          <i class="ph ph-arrow-square-out"></i>
+                          {{ uri_val | truncate(50) }}
+                        </a>
+                      {% endif %}
+                    {% else %}
+                      <div class="sparql-literal">{{ row[v].value }}</div>
+                    {% endif %}
+                  {% else %}
+                    <span class="null-val">–</span>
+                  {% endif %}
+                </td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty-results">
+          <i class="ph ph-magnifying-glass" style="font-size:2rem"></i>
+          <p>Query thực thi thành công nhưng không có kết quả.</p>
+        </div>
+        {% endif %}
+        {% endif %}
+      </div>
+      <div class="results-card card" id="raw-results-card" style="display:none">
+        <div class="results-toolbar">
+          <span class="results-count"><i class="ph ph-file-text"></i> Kết quả định dạng</span>
+        </div>
+        <pre id="raw-results-content" class="raw-pre" style="margin:1rem"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentTableRows = [];
+let currentTableVars = [];
+let currentPage = 1;
+const PAGE_SIZE = 25;
+
+const EXAMPLES = {
+  cities: `PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+SELECT ?entity ?label ?type WHERE {
+  ?entity rdfs:label ?label ;
+          rdf:type ?type .
+  FILTER(lang(?label) = "vi")
+  FILTER(
+    CONTAINS(LCASE(STR(?type)), "city") ||
+    CONTAINS(LCASE(STR(?type)), "populatedplace") ||
+    CONTAINS(LCASE(STR(?type)), "administrativeregion")
+  )
+}
+LIMIT 20`,
+
+  persons: `PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+SELECT ?person ?label ?type WHERE {
+  ?person rdfs:label ?label ;
+          rdf:type ?type .
+  FILTER(lang(?label) = "vi")
+  FILTER(CONTAINS(LCASE(STR(?type)), "person"))
+}
+LIMIT 20`,
+
+  hanoi: `PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX vidb: <http://vi.dbpedia.org/resource/>
+
+DESCRIBE vidb:Hà_Nội`,
+
+  sameas: `PREFIX owl:  <http://www.w3.org/2002/07/owl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?entity ?label ?sameAs WHERE {
+  ?entity rdfs:label ?label .
+  OPTIONAL { ?entity owl:sameAs ?sameAs . }
+  FILTER(lang(?label) = "vi")
+}
+LIMIT 20`,
+
+  all: `PREFIX owl:  <http://www.w3.org/2002/07/owl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT DISTINCT ?class ?label WHERE {
+  {
+    ?class a owl:Class .
+  }
+  UNION
+  {
+    ?inst a ?class .
+  }
+  FILTER(isIRI(?class))
+  FILTER(
+    CONTAINS(STR(?class), "dbpedia.org/ontology/") ||
+    CONTAINS(STR(?class), "vi.dbpedia.org/ontology/")
+  )
+  OPTIONAL {
+    ?class rdfs:label ?label .
+    FILTER(lang(?label) = "vi" || lang(?label) = "en")
+  }
+}
+ORDER BY COALESCE(?label, STR(?class))
+LIMIT 200`
+};
+
+function loadExample(key) {
+  document.getElementById('sparql-editor').value = EXAMPLES[key];
+  updateCharCount();
+  updateFormatTabsAvailability();
+  setActiveFormat('html');
+  document.querySelectorAll('.example-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('ex-' + key).classList.add('active');
+  runCurrentQuery();
+}
+
+function clearEditor() {
+  document.getElementById('sparql-editor').value = '';
+  updateCharCount();
+}
+
+function copyQuery() {
+  navigator.clipboard.writeText(document.getElementById('sparql-editor').value);
+}
+
+function updateCharCount() {
+  const len = document.getElementById('sparql-editor').value.length;
+  document.getElementById('char-count').textContent = len + ' ký tự';
+}
+
+function detectQueryType(queryText) {
+  const cleaned = (queryText || '')
+    .replace(/#[^\n]*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+  if (!cleaned) return '';
+  const m = cleaned.match(/\b(select|ask|construct|describe)\b/);
+  return m ? m[1] : '';
+}
+
+function setActiveFormat(fmt) {
+  document.querySelectorAll('.fmt-btn').forEach((b) => b.classList.remove('active'));
+  const target = document.querySelector(`.fmt-btn[data-fmt="${fmt}"]`);
+  if (target) target.classList.add('active');
+  document.getElementById('fmt-input').value = fmt;
+}
+
+function updateFormatTabsAvailability() {
+  const q = document.getElementById('sparql-editor').value;
+  const qType = detectQueryType(q);
+  const graphMode = qType === 'construct' || qType === 'describe';
+  const currentFmt = document.getElementById('fmt-input').value || 'html';
+
+  document.querySelectorAll('.fmt-btn').forEach((btn) => {
+    const fmt = btn.getAttribute('data-fmt') || 'html';
+    const isRdfFmt = ['turtle', 'jsonld', 'rdf', 'xml'].includes(fmt);
+    const shouldDisable = isRdfFmt && !graphMode;
+    btn.disabled = shouldDisable;
+    btn.title = shouldDisable
+      ? 'Format này chỉ dùng cho CONSTRUCT/DESCRIBE'
+      : '';
+  });
+
+  if (!graphMode && ['turtle', 'jsonld', 'rdf', 'xml'].includes(currentFmt)) {
+    setActiveFormat('html');
+  }
+}
+
+document.getElementById('sparql-editor').addEventListener('input', () => {
+  updateCharCount();
+  updateFormatTabsAvailability();
+});
+updateCharCount();
+updateFormatTabsAvailability();
+
+document.querySelectorAll('.fmt-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (btn.disabled) return;
+    document.querySelectorAll('.fmt-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const fmt = btn.getAttribute('data-fmt') || 'html';
+    document.getElementById('fmt-input').value = fmt;
+    runCurrentQuery();
+  });
+});
+
+function escapeHtml(text) {
+  return String(text)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function renderHtmlResults(payload) {
+  const resultsCard = document.getElementById('results-card');
+  const rawCard = document.getElementById('raw-results-card');
+  if (rawCard) rawCard.style.display = 'none';
+  if (!resultsCard) return;
+
+  const err = payload?.error;
+  const vars = payload?.vars || [];
+  const rows = payload?.results?.bindings || [];
+
+  if (err) {
+    resultsCard.innerHTML = `
+      <div class="sparql-error"><i class="ph ph-warning"></i><strong>Lỗi SPARQL:</strong> ${escapeHtml(err)}</div>
+    `;
+    return;
+  }
+
+  if (!rows.length) {
+    resultsCard.innerHTML = `
+      <div class="empty-results">
+        <i class="ph ph-magnifying-glass" style="font-size:2rem"></i>
+        <p>Query thực thi thành công nhưng không có kết quả.</p>
+      </div>
+    `;
+    return;
+  }
+
+  currentTableVars = vars;
+  currentTableRows = rows;
+  currentPage = 1;
+  renderHtmlTablePage();
+}
+
+function renderHtmlTablePage() {
+  const resultsCard = document.getElementById('results-card');
+  if (!resultsCard) return;
+  const vars = currentTableVars || [];
+  const rows = currentTableRows || [];
+  const totalRows = rows.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
+
+  const startIdx = (currentPage - 1) * PAGE_SIZE;
+  const endIdx = Math.min(startIdx + PAGE_SIZE, totalRows);
+  const pageRows = rows.slice(startIdx, endIdx);
+
+  const head = vars.map(v => `<th>?${escapeHtml(v)}</th>`).join('');
+  const body = pageRows.map((row, idx) => {
+    const rowNum = startIdx + idx + 1;
+    const cols = vars.map((v) => {
+      if (!(v in row)) return '<td class="sparql-cell"><span class="null-val">–</span></td>';
+      const cell = row[v];
+      if (cell.type === 'uri') {
+        const uri = cell.value || '';
+        if (uri.includes('vi.dbpedia.org/resource/')) {
+          const name = uri.split('/').pop() || uri;
+          const label = decodeURIComponent(name).replaceAll('_', ' ');
+          return `<td class="sparql-cell"><a href="/resource/${encodeURIComponent(name)}" class="sparql-link internal"><i class="ph ph-link"></i> ${escapeHtml(label)}</a></td>`;
+        }
+        return `<td class="sparql-cell"><a href="${escapeHtml(uri)}" target="_blank" class="sparql-link external"><i class="ph ph-arrow-square-out"></i> ${escapeHtml(uri)}</a></td>`;
+      }
+      return `<td class="sparql-cell"><div class="sparql-literal">${escapeHtml(cell.value || '')}</div></td>`;
+    }).join('');
+    return `<tr><td class="row-num">${rowNum}</td>${cols}</tr>`;
+  }).join('');
+
+  const pagerHtml = totalPages > 1 ? `
+    <div class="results-pager">
+      <button class="btn btn-sm btn-outline" onclick="gotoPage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''}>Prev</button>
+      <span>Trang ${currentPage}/${totalPages}</span>
+      <button class="btn btn-sm btn-outline" onclick="gotoPage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''}>Next</button>
+    </div>
+  ` : '';
+
+  resultsCard.innerHTML = `
+    <div class="results-toolbar">
+      <span class="results-count"><i class="ph ph-rows"></i> ${totalRows} dòng kết quả (hiển thị ${startIdx + 1}-${endIdx})</span>
+      <button class="btn-sm btn-ghost" onclick="downloadCSV()"><i class="ph ph-download"></i> Tải CSV</button>
+    </div>
+    ${pagerHtml}
+    <div class="table-wrap">
+      <table class="sparql-table" id="sparql-results-table">
+        <thead><tr><th>#</th>${head}</tr></thead>
+        <tbody>${body}</tbody>
+      </table>
+    </div>
+    ${pagerHtml}
+  `;
+}
+
+function gotoPage(page) {
+  const totalPages = Math.max(1, Math.ceil((currentTableRows || []).length / PAGE_SIZE));
+  if (page < 1 || page > totalPages) return;
+  currentPage = page;
+  renderHtmlTablePage();
+}
+
+function renderRawResults(text, fmt) {
+  const resultsCard = document.getElementById('results-card');
+  const rawCard = document.getElementById('raw-results-card');
+  const rawPre = document.getElementById('raw-results-content');
+  if (resultsCard) resultsCard.style.display = 'none';
+  if (rawCard) rawCard.style.display = 'block';
+  if (rawPre) rawPre.textContent = text || `(empty ${fmt} response)`;
+}
+
+function showHtmlCard() {
+  const resultsCard = document.getElementById('results-card');
+  const rawCard = document.getElementById('raw-results-card');
+  if (resultsCard) resultsCard.style.display = 'block';
+  if (rawCard) rawCard.style.display = 'none';
+}
+
+async function runCurrentQuery() {
+  const query = document.getElementById('sparql-editor').value;
+  const fmt = document.getElementById('fmt-input').value || 'html';
+  const apiUrl = `/sparql/api?query=${encodeURIComponent(query)}&fmt=${encodeURIComponent(fmt)}`;
+  const runBtn = document.getElementById('run-btn');
+  if (runBtn) runBtn.disabled = true;
+
+  try {
+    if (fmt === 'html') {
+      const res = await fetch(apiUrl);
+      const payload = await res.json();
+      showHtmlCard();
+      renderHtmlResults(payload);
+      document.getElementById('results-card')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+    } else {
+      const res = await fetch(apiUrl);
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || contentType.includes('application/json')) {
+        const errPayload = await res.json();
+        showHtmlCard();
+        renderHtmlResults({error: errPayload.error || `HTTP ${res.status}`, vars: [], results: {bindings: []}});
+      } else {
+        const text = await res.text();
+        renderRawResults(text, fmt);
+        document.getElementById('raw-results-card')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+      }
+    }
+  } catch (err) {
+    showHtmlCard();
+    renderHtmlResults({error: String(err), vars: [], results: {bindings: []}});
+  } finally {
+    if (runBtn) runBtn.disabled = false;
+  }
+}
+
+document.getElementById('sparql-form')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  runCurrentQuery();
+});
+
+// CSV Export
+function downloadCSV() {
+  const table = document.getElementById('sparql-results-table');
+  if (!table) return;
+  let csv = '';
+  for (const row of table.rows) {
+    const cols = Array.from(row.cells).map(c => `"${c.innerText.trim()}"`);
+    csv += cols.join(',') + '\n';
+  }
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url;
+  a.download = 'sparql_results.csv'; a.click();
+}
+
+// Scroll to results if present
+{% if results is not none and results.results %}
+document.getElementById('results-card')?.scrollIntoView({behavior:'smooth', block:'start'});
+{% endif %}
+</script>
+{% endblock %}

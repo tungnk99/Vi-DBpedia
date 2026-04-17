@@ -1,0 +1,1210 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container search-page">
+  <style>
+    .ontology-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+    .ontology-graph-card {
+      padding: 0;
+      overflow: hidden;
+    }
+    .ontology-graph-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .ontology-graph-toolbar .editor-label {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .ontology-graph-toolbar .editor-label small {
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+    .ontology-controls {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .ontology-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.75rem;
+      padding: 1rem 1.25rem 0;
+    }
+    .ontology-stat {
+      border: 1px solid #dbe4ee;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+      border-radius: 12px;
+      padding: 0.9rem 1rem;
+    }
+    .ontology-stat-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    .ontology-stat-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.2;
+      margin-top: 0.25rem;
+    }
+    .ontology-graph-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 1rem;
+      padding: 1rem 1.25rem 1.25rem;
+    }
+    .ontology-graph-stage {
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 20px;
+      background:
+        radial-gradient(ellipse 100% 70% at 50% -10%, rgba(186, 230, 253, 0.42), transparent 60%),
+        radial-gradient(ellipse 80% 60% at 100% 100%, rgba(221, 214, 254, 0.24), transparent 55%),
+        linear-gradient(165deg, #ffffff 0%, #f8fbff 55%, #f1f5f9 100%);
+      overflow: hidden;
+      position: relative;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.65),
+        0 14px 30px rgba(2, 6, 23, 0.14);
+    }
+    .ontology-graph-stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(203, 213, 225, 0.18) 1px, transparent 1px);
+      background-size: 20px 20px;
+      pointer-events: none;
+      opacity: 0.45;
+    }
+    #ontology-graph {
+      height: min(72vh, 720px);
+      min-height: 520px;
+      position: relative;
+      z-index: 1;
+    }
+    #ontology-graph .vis-network {
+      outline: none;
+    }
+    #ontology-graph .vis-navigation {
+      filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.16));
+    }
+    #ontology-graph .vis-button {
+      background: rgba(255, 255, 255, 0.96) !important;
+      border: 1px solid rgba(148, 163, 184, 0.55) !important;
+      color: #0f172a !important;
+      border-radius: 8px !important;
+    }
+    #ontology-graph .vis-button:hover {
+      background: #f8fafc !important;
+      border-color: rgba(56, 189, 248, 0.45) !important;
+    }
+    .ontology-sidepanel {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      padding: 0;
+      overflow: hidden;
+    }
+    .ontology-pane {
+      padding: 1rem;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .ontology-pane:last-child {
+      border-bottom: none;
+    }
+    .ontology-pane h3 {
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 1rem;
+    }
+    .ontology-legend {
+      display: grid;
+      gap: 0.65rem;
+    }
+    .ontology-legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.9rem;
+    }
+    .ontology-legend-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 0;
+    }
+    .ontology-legend-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 3px rgba(255,255,255,0.75);
+    }
+    .ontology-legend-count {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+    .ontology-node-meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin: 0.85rem 0 0.95rem;
+    }
+    .ontology-node-meta .ontology-stat {
+      padding: 0.7rem 0.8rem;
+    }
+    .ontology-node-meta .ontology-stat-value {
+      font-size: 1.05rem;
+    }
+    .ontology-neighbors {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.75rem;
+    }
+    .ontology-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.38rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid #d7e1eb;
+      background: #f8fafc;
+      color: #1e3a5f;
+      font-size: 0.83rem;
+      cursor: pointer;
+      max-width: 100%;
+    }
+    .ontology-chip:hover {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+    .ontology-chip-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ontology-class-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 1rem;
+      padding: 1rem;
+    }
+    .ontology-class-card {
+      display: block;
+      border: 1px solid #d9e2ec;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+      padding: 1rem;
+      text-decoration: none !important;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .ontology-class-card:hover {
+      transform: translateY(-2px);
+      border-color: #93c5fd;
+      box-shadow: 0 10px 24px rgba(59, 130, 246, 0.1);
+    }
+    .ontology-class-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    .ontology-class-name {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.35;
+    }
+    .ontology-class-badge {
+      flex-shrink: 0;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      padding: 0.28rem 0.65rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .ontology-class-uri {
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: #4b5563;
+      word-break: break-all;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      min-height: 3.8em;
+    }
+    .ontology-class-actions {
+      margin-top: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #1f5f99;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    #ontology-graph:fullscreen {
+      position: relative;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 0%, rgba(56, 189, 248, 0.1), transparent 50%),
+        #ffffff;
+      width: 100vw;
+      height: 100vh !important;
+      padding: 0.75rem;
+      box-sizing: border-box;
+    }
+    #ontology-graph:fullscreen::before {
+      content: "";
+      display: block;
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.15) 1px, transparent 1px);
+      background-size: 22px 22px;
+      pointer-events: none;
+    }
+    @media (max-width: 1100px) {
+      .ontology-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .ontology-graph-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 768px) {
+      .ontology-stats {
+        grid-template-columns: 1fr;
+      }
+      #ontology-graph {
+        min-height: 400px;
+        height: 56vh;
+      }
+      .ontology-node-meta {
+        grid-template-columns: 1fr;
+      }
+      .ontology-class-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <div class="search-header ontology-shell">
+    <div>
+    <h1><i class="ph ph-tree-structure"></i> Ontology Browser</h1>
+    <p class="result-count">Duyệt class ontology tiếng Việt/DBpedia và quan hệ phân cấp</p>
+    </div>
+  </div>
+
+  <form class="search-bar-form" action="/ontology" method="get">
+    <div class="search-wrap large">
+      <i class="ph ph-magnifying-glass search-icon"></i>
+      <input type="text" name="q" value="{{ query }}" placeholder="Tìm class: City, Person, Place...">
+      <input type="hidden" name="page_size" value="{{ page_size }}">
+      <button type="submit" class="btn-search">Tìm</button>
+    </div>
+  </form>
+
+  {% if ontology_graph_enabled %}
+  <section class="card ontology-graph-card" style="margin-bottom:1.5rem;">
+    <div class="editor-toolbar ontology-graph-toolbar">
+      <span class="editor-label">
+        <span><i class="ph ph-graph"></i> Ontology Graph View</span>
+        <small>Ưu tiên quan sát cấu trúc class và các quan hệ schema theo dạng node-link.</small>
+      </span>
+      <div class="ontology-controls">
+        <select id="graph-mode" class="btn btn-sm">
+          <option value="hub">Hub / radial (tâm chấm)</option>
+          <option value="hierarchy">Hierarchy (rdfs:subClassOf)</option>
+          <option value="schema">Schema (domain/range/equivalentClass)</option>
+          <option value="all" selected>All real relations</option>
+        </select>
+        <select id="relation-filter" class="btn btn-sm">
+          <option value="all">Relation: all</option>
+          <option value="rdfs:subClassOf">Relation: rdfs:subClassOf</option>
+          <option value="rdfs:domain">Relation: rdfs:domain</option>
+          <option value="rdfs:range">Relation: rdfs:range</option>
+          <option value="owl:equivalentClass">Relation: owl:equivalentClass</option>
+        </select>
+        <input id="node-filter-input" class="btn btn-sm" list="node-filter-list" placeholder="Node: gõ tên class...">
+        <datalist id="node-filter-list"></datalist>
+        <button type="button" class="btn btn-sm" onclick="focusNodeFromInput()">Tới node</button>
+        <button type="button" class="btn btn-sm btn-primary" onclick="loadOntologyGraph()">Tải Graph</button>
+        <button type="button" class="btn btn-sm" onclick="zoomInGraph()">Zoom +</button>
+        <button type="button" class="btn btn-sm" onclick="zoomOutGraph()">Zoom -</button>
+        <button type="button" class="btn btn-sm" onclick="fitGraph()">Fit</button>
+        <button type="button" class="btn btn-sm" onclick="toggleGraphFullscreen()">Fullscreen</button>
+        <button type="button" class="btn btn-sm" onclick="resetGraph()">Reset</button>
+      </div>
+    </div>
+    <div class="ontology-stats">
+      <div class="ontology-stat">
+        <div class="ontology-stat-label">Visible Nodes</div>
+        <div class="ontology-stat-value" id="graph-visible-nodes">0</div>
+      </div>
+      <div class="ontology-stat">
+        <div class="ontology-stat-label">Visible Edges</div>
+        <div class="ontology-stat-value" id="graph-visible-edges">0</div>
+      </div>
+      <div class="ontology-stat">
+        <div class="ontology-stat-label">Current Mode</div>
+        <div class="ontology-stat-value" id="graph-current-mode">-</div>
+      </div>
+      <div class="ontology-stat">
+        <div class="ontology-stat-label">Top Class</div>
+        <div class="ontology-stat-value" id="graph-top-class">-</div>
+      </div>
+    </div>
+    <div class="ontology-graph-layout">
+      <div class="ontology-graph-stage">
+        <div id="ontology-graph"></div>
+      </div>
+      <aside class="card ontology-sidepanel">
+        <div class="ontology-pane">
+          <h3><i class="ph ph-share-network"></i> Relation Legend</h3>
+          <div class="ontology-legend" id="relation-legend"></div>
+        </div>
+        <div class="ontology-pane">
+          <h3><i class="ph ph-cursor-click"></i> Node Inspector</h3>
+          <p id="inspector-hint" class="result-count">Click node để xem thông tin, kết nối gần nhất và mở rộng graph.</p>
+          <div id="inspector-content" style="display:none;">
+            <p style="margin-bottom:0.35rem;"><strong id="inspector-label">-</strong></p>
+            <p class="result-count" style="margin-bottom:0.35rem;">URI:</p>
+            <p style="word-break:break-all; font-size:0.85rem; margin-bottom:0.65rem;" id="inspector-uri">-</p>
+            <div class="ontology-node-meta">
+              <div class="ontology-stat">
+                <div class="ontology-stat-label">Instances</div>
+                <div class="ontology-stat-value" id="inspector-instances">0</div>
+              </div>
+              <div class="ontology-stat">
+                <div class="ontology-stat-label">Connected</div>
+                <div class="ontology-stat-value" id="inspector-degree">0</div>
+              </div>
+            </div>
+            <p class="result-count">Lân cận gần nhất</p>
+            <div class="ontology-neighbors" id="inspector-neighbors"></div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:1rem;">
+            <button type="button" class="btn btn-sm btn-primary" onclick="expandSelectedNode()">Expand</button>
+            <button type="button" class="btn btn-sm" onclick="openSelectedClass()">Chi tiết class</button>
+            <button type="button" class="btn btn-sm" onclick="focusSelectedNode()">Center</button>
+          </div>
+        </div>
+        </div>
+      </aside>
+    </div>
+    <p class="result-count" style="margin:0 1.25rem 1.25rem;">
+      Chế độ <strong>Hub / radial</strong> bố trí class quanh một nút gốc (nhiều lớp con nhất), cạnh gắn nhãn quan hệ — gần với ontology dạng “tâm + vòng quan hệ” trong tài liệu kỹ thuật.
+      Chỉ hiển thị quan hệ có trong RDF/OWL; click node rồi <code>Expand</code> để tải thêm lân cận.
+    </p>
+  </section>
+  {% else %}
+  <section class="card" style="margin-bottom:1.5rem; padding:1rem 1.25rem;">
+    <h2 class="section-title"><i class="ph ph-graph"></i> Ontology Graph View</h2>
+    <p class="result-count" style="margin:0;">
+      Tạm tắt visual graph để giảm tải hệ thống.
+      Bật lại bằng cách set biến môi trường <code>ONTOLOGY_GRAPH_ENABLED=1</code> rồi restart server.
+    </p>
+  </section>
+  {% endif %}
+
+  {% if selected %}
+  <section class="card" style="margin-bottom:1.5rem;">
+    <h2 class="section-title"><i class="ph ph-file-text"></i> About: {{ selected.label }}</h2>
+    <p style="margin-bottom:0.5rem;"><strong>URI:</strong> <a href="{{ selected.uri }}" target="_blank">{{ selected.uri }}</a></p>
+    <p style="margin-bottom:0.5rem;"><strong>Instances:</strong> {{ "{:,}".format(selected.instances) }}</p>
+    {% if selected.comment_vi %}
+    <p style="margin-bottom:0.5rem;">{{ selected.comment_vi }}</p>
+    {% elif selected.comment_en %}
+    <p style="margin-bottom:0.5rem;">{{ selected.comment_en }}</p>
+    {% endif %}
+
+    <div class="entity-body" style="padding:1rem 0 0; gap:1rem;">
+      <div class="card" style="padding:1rem;">
+        <h3 style="margin-bottom:0.5rem;">Super Classes</h3>
+        {% if selected.parents %}
+          <ul class="sameas-list">
+          {% for p in selected.parents %}
+            <li><a href="/ontology/class?uri={{ p.uri | urlencode }}">{{ p.name }}</a></li>
+          {% endfor %}
+          </ul>
+        {% else %}
+          <p class="result-count">Không có</p>
+        {% endif %}
+      </div>
+      <div class="card" style="padding:1rem;">
+        <h3 style="margin-bottom:0.5rem;">Sub Classes</h3>
+        {% if selected.children %}
+          <ul class="sameas-list">
+          {% for c in selected.children %}
+            <li><a href="/ontology/class?uri={{ c.uri | urlencode }}">{{ c.name }}</a></li>
+          {% endfor %}
+          </ul>
+        {% else %}
+          <p class="result-count">Không có</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <h3 style="margin:1rem 0 0.5rem;">Example Instances</h3>
+    {% if selected.examples %}
+      <ul class="sameas-list">
+      {% for e in selected.examples %}
+        <li><a href="/resource/{{ e.name | urlencode }}">{{ e.label }}</a></li>
+      {% endfor %}
+      </ul>
+    {% else %}
+      <p class="result-count">Không có ví dụ.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="card" style="padding:0;">
+    <div class="editor-toolbar">
+      <span class="editor-label"><i class="ph ph-list-bullets"></i> Ontology Classes ({{ total_classes }})</span>
+    </div>
+    <div class="ontology-class-grid">
+      {% for c in classes %}
+      <a class="ontology-class-card" href="/ontology/class?uri={{ c.uri | urlencode }}&q={{ query | urlencode }}&page={{ page }}&page_size={{ page_size }}">
+        <div class="ontology-class-top">
+          <div class="ontology-class-name">{{ c.label }}</div>
+          <div class="ontology-class-badge">{{ "{:,}".format(c.instances) }}</div>
+        </div>
+        <div class="ontology-class-uri">{{ c.uri }}</div>
+        <div class="ontology-class-actions">
+          <span>Xem class</span>
+          <span><i class="ph ph-arrow-right"></i></span>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; padding:0.85rem 1rem; border-top:1px solid var(--border-color); flex-wrap:wrap;">
+      <div class="result-count">
+        Trang {{ page }} / {{ total_pages }} • Hiển thị {{ classes | length }} trên {{ total_classes }} class
+      </div>
+      <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+        {% if page > 1 %}
+        <a class="btn btn-sm" href="/ontology?q={{ query | urlencode }}&page={{ page - 1 }}&page_size={{ page_size }}">Prev</a>
+        {% else %}
+        <span class="btn btn-sm" style="opacity:.5; pointer-events:none;">Prev</span>
+        {% endif %}
+
+        {% set start_page = [1, page - 2] | max %}
+        {% set end_page = [total_pages, page + 2] | min %}
+        {% for p in range(start_page, end_page + 1) %}
+          {% if p == page %}
+          <span class="btn btn-sm btn-primary">{{ p }}</span>
+          {% else %}
+          <a class="btn btn-sm" href="/ontology?q={{ query | urlencode }}&page={{ p }}&page_size={{ page_size }}">{{ p }}</a>
+          {% endif %}
+        {% endfor %}
+
+        {% if page < total_pages %}
+        <a class="btn btn-sm" href="/ontology?q={{ query | urlencode }}&page={{ page + 1 }}&page_size={{ page_size }}">Next</a>
+        {% else %}
+        <span class="btn btn-sm" style="opacity:.5; pointer-events:none;">Next</span>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if ontology_graph_enabled %}
+<script src="https://unpkg.com/vis-network@9.1.9/dist/vis-network.min.js"></script>
+<script>
+let graphLoaded = false;
+let network = null;
+let graphNodes = null;
+let graphEdges = null;
+let allEdges = [];
+let selectedNodeId = null;
+let loadedMode = null;
+let loadedRelation = null;
+const graphDataCache = new Map();
+const relationPalette = {
+  'rdfs:subClassOf': '#7dd3fc',
+  'rdfs:domain': '#d8b4fe',
+  'rdfs:range': '#86efac',
+  'owl:equivalentClass': '#fdba74',
+  other: '#cbd5e1'
+};
+
+function edgeVisuals(label) {
+  const lab = label || '';
+  if (lab === 'rdfs:subClassOf' || lab === 'subClassOf' || lab === '') {
+    return { width: 3.4, opacity: 0.98, dashes: false };
+  }
+  if (lab === 'rdfs:domain') return { width: 2.5, opacity: 0.92, dashes: false };
+  if (lab === 'rdfs:range') return { width: 2.5, opacity: 0.92, dashes: false };
+  if (lab === 'owl:equivalentClass') return { width: 2.2, opacity: 0.9, dashes: true };
+  return { width: 2, opacity: 0.85, dashes: false };
+}
+
+/** Màu theo vòng (gợi ontology dạng tâm + nhánh) */
+const hubLayerPalette = [
+  { bg: '#38bdf8', border: '#bae6fd', font: '#0f172a' },
+  { bg: '#7c2d12', border: '#fdba74', font: '#fff7ed' },
+  { bg: '#ca8a04', border: '#fde047', font: '#422006' },
+  { bg: '#6b21a8', border: '#e9d5ff', font: '#faf5ff' },
+  { bg: '#0f766e', border: '#5eead4', font: '#042f2e' },
+  { bg: '#9a3412', border: '#fed7aa', font: '#fffbeb' },
+  { bg: '#4c1d95', border: '#ddd6fe', font: '#f5f3ff' },
+  { bg: '#365314', border: '#d9f99d', font: '#1a2e05' },
+  { bg: '#155e75', border: '#a5f3fc', font: '#083344' }
+];
+
+function isSubclassEdge(e) {
+  const lab = e.label || '';
+  return lab === 'rdfs:subClassOf' || lab === 'subClassOf' || lab === '';
+}
+
+function pickHubNodeId(nodes, subclassEdges) {
+  if (!nodes.length) return null;
+  const inDeg = new Map();
+  nodes.forEach(n => inDeg.set(n.id, 0));
+  subclassEdges.forEach(e => {
+    inDeg.set(e.to, (inDeg.get(e.to) || 0) + 1);
+  });
+  let best = nodes[0].id;
+  let bestScore = -1;
+  nodes.forEach(n => {
+    const s = inDeg.get(n.id) || 0;
+    const bonus = /Thing$/i.test(n.label || '') || /owl#Thing/i.test(n.id) ? 50 : 0;
+    const score = s + bonus;
+    if (score > bestScore) {
+      bestScore = score;
+      best = n.id;
+    }
+  });
+  return best;
+}
+
+function buildChildrenMap(subclassEdges) {
+  const m = new Map();
+  subclassEdges.forEach(e => {
+    if (!m.has(e.to)) m.set(e.to, []);
+    m.get(e.to).push(e.from);
+  });
+  return m;
+}
+
+function applyHubRadialLayout() {
+  const mode = document.getElementById('graph-mode').value;
+  if (mode !== 'hub' || !graphNodes || !network) return;
+  const nodes = graphNodes.get();
+  const edges = (allEdges || []).filter(isSubclassEdge);
+  if (!nodes.length) return;
+  const hubId = pickHubNodeId(nodes, edges);
+  if (!hubId) return;
+  const childrenByParent = buildChildrenMap(edges);
+  const layer = new Map();
+  layer.set(hubId, 0);
+  let frontier = [hubId];
+  for (let d = 1; frontier.length; d++) {
+    const next = [];
+    frontier.forEach(pid => {
+      (childrenByParent.get(pid) || []).forEach(cid => {
+        if (!layer.has(cid)) {
+          layer.set(cid, d);
+          next.push(cid);
+        }
+      });
+    });
+    frontier = next;
+  }
+  const maxL = Math.max(1, ...Array.from(layer.values()));
+  nodes.forEach(n => {
+    if (!layer.has(n.id)) layer.set(n.id, maxL + 1);
+  });
+  const byRing = new Map();
+  nodes.forEach(n => {
+    const L = layer.get(n.id) || 0;
+    if (!byRing.has(L)) byRing.set(L, []);
+    byRing.get(L).push(n);
+  });
+  const ringRadiusStep = 200;
+  const updates = [];
+  byRing.forEach((ringNodes, L) => {
+    const n = ringNodes.length;
+    const R = L * ringRadiusStep;
+    ringNodes.sort((a, b) => (a.label || '').localeCompare(b.label || ''));
+    ringNodes.forEach((node, i) => {
+      const angle = (2 * Math.PI * i) / Math.max(n, 1) - Math.PI / 2;
+      const x = R * Math.cos(angle);
+      const y = R * Math.sin(angle);
+      const pal = hubLayerPalette[Math.min(L, hubLayerPalette.length - 1)];
+      updates.push({
+        id: node.id,
+        x,
+        y,
+        fixed: { x: true, y: true },
+        shape: 'dot',
+        color: {
+          background: pal.bg,
+          border: pal.border,
+          highlight: { background: pal.bg, border: '#fbbf24' },
+          hover: { background: pal.bg, border: '#fde68a' }
+        },
+        font: {
+          color: pal.font,
+          size: L === 0 ? 15 : (L === 1 ? 13 : 12),
+          face: 'Inter, Be Vietnam Pro, system-ui, sans-serif',
+          strokeWidth: 0,
+          multi: false
+        },
+        borderWidth: L === 0 ? 3 : 2,
+        shadow: {
+          enabled: true,
+          size: L === 0 ? 16 : 8,
+          x: 0,
+          y: L === 0 ? 4 : 2,
+          color: 'rgba(0,0,0,0.32)'
+        }
+      });
+    });
+  });
+  graphNodes.update(updates);
+  network.setOptions({ physics: { enabled: false } });
+  setTimeout(() => {
+    network.fit({ animation: { duration: 420, easingFunction: 'easeInOutQuad' }, padding: 48 });
+  }, 80);
+}
+
+function escapeHtml(text) {
+  return String(text)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function shortNodeLabel(uri) {
+  if (!uri) return 'Unknown';
+  const known = [
+    ['http://dbpedia.org/ontology/', 'dbo:'],
+    ['http://www.w3.org/2002/07/owl#', 'owl:'],
+    ['http://www.w3.org/2000/01/rdf-schema#', 'rdfs:'],
+    ['http://www.w3.org/1999/02/22-rdf-syntax-ns#', 'rdf:'],
+    ['http://schema.org/', 'schema:'],
+    ['https://schema.org/', 'schema:'],
+    ['http://www.wikidata.org/entity/', 'wikidata:']
+  ];
+  for (const [ns, prefix] of known) {
+    if (uri.startsWith(ns)) return prefix + uri.slice(ns.length);
+  }
+  const tail = uri.split('#').pop()?.split('/').pop() || uri;
+  return tail || 'Unknown';
+}
+
+function mergeGraphData(data) {
+  const existingEdges = Array.isArray(allEdges) ? allEdges : [];
+  const incomingEdges = (data.edges || []);
+  const mergedEdgeMap = new Map();
+  [...existingEdges, ...incomingEdges].forEach(edge => {
+    const key = `${edge.from}->${edge.to}:${edge.label || 'subClassOf'}`;
+    mergedEdgeMap.set(key, edge);
+  });
+  const mergedEdges = Array.from(mergedEdgeMap.values());
+  const degrees = new Map();
+  mergedEdges.forEach(edge => {
+    degrees.set(edge.from, (degrees.get(edge.from) || 0) + 1);
+    degrees.set(edge.to, (degrees.get(edge.to) || 0) + 1);
+  });
+  const mergedNodeMap = new Map();
+  (graphNodes ? graphNodes.get() : []).forEach(node => mergedNodeMap.set(node.id, node));
+  (data.nodes || []).forEach(node => mergedNodeMap.set(node.id, { ...mergedNodeMap.get(node.id), ...node }));
+  const nodeItems = Array.from(mergedNodeMap.values()).map(n => {
+    const label = (n.label && String(n.label).trim()) ? n.label : shortNodeLabel(n.id);
+    const isProperty = n.kind === 'property';
+    return ({
+    id: n.id,
+    label,
+    title: `${label} (${n.instances || 0} instances)`,
+    value: Math.max(12, Math.min(30, 12 + Math.log10((n.instances || 1) + 1) * 7 + (degrees.get(n.id) || 0) * 0.35)),
+    mass: 1 + Math.min(8, (degrees.get(n.id) || 0) / 2),
+    instances: n.instances || 0,
+    degree: degrees.get(n.id) || 0,
+    kind: n.kind || 'class',
+    borderWidth: 2,
+    color: isProperty
+      ? {
+          background: '#f59e0b',
+          border: '#b45309',
+          highlight: { background: '#f59e0b', border: '#92400e' },
+          hover: { background: '#fbbf24', border: '#b45309' }
+        }
+      : pickNodeColor(n.instances || 0, degrees.get(n.id) || 0)
+  })});
+  const edgeItems = mergedEdges.map(e => {
+    const vis = edgeVisuals(e.label);
+    const pal = relationPalette[e.label] || relationPalette.other;
+    const shortLabel = (e.label || 'rdfs:subClassOf').replace('http://www.w3.org/2000/01/rdf-schema#', 'rdfs:');
+    return {
+      id: `${e.from}->${e.to}:${e.label || 'subClassOf'}`,
+      from: e.from,
+      to: e.to,
+      label: shortLabel,
+      arrows: { to: { enabled: true, scaleFactor: 1.05 } },
+      color: {
+        color: pal,
+        opacity: vis.opacity,
+        highlight: '#ffffff'
+      },
+      width: vis.width,
+      dashes: vis.dashes,
+      font: {
+        size: 12,
+        color: '#f1f5f9',
+        strokeWidth: 3,
+        strokeColor: 'rgba(15, 23, 42, 0.95)',
+        align: 'middle'
+      }
+    };
+  });
+  graphNodes.update(nodeItems);
+  allEdges = edgeItems;
+  graphEdges.clear();
+  graphEdges.update(edgeItems);
+  refreshNodeFilterOptions();
+  refreshGraphStats();
+  refreshRelationLegend();
+}
+
+function applyRelationFilter() {
+  if (!graphEdges) return;
+  const selected = document.getElementById('relation-filter').value;
+  graphEdges.clear();
+  const filtered = selected === 'all'
+    ? allEdges
+    : allEdges.filter(e => e.label === selected);
+  graphEdges.update(filtered);
+  refreshGraphStats();
+  refreshRelationLegend();
+  if (selectedNodeId && graphNodes) {
+    const node = graphNodes.get(selectedNodeId);
+    if (node) setInspector(node);
+  }
+}
+
+function pickNodeColor(instances, degree) {
+  if (instances > 10000 || degree > 10) {
+    return {
+      background: '#2563eb',
+      border: '#7dd3fc',
+      highlight: { background: '#1d4ed8', border: '#e0f2fe' },
+      hover: { background: '#3b82f6', border: '#bae6fd' }
+    };
+  }
+  if (instances > 1000 || degree > 5) {
+    return {
+      background: '#7c3aed',
+      border: '#c4b5fd',
+      highlight: { background: '#6d28d9', border: '#ede9fe' },
+      hover: { background: '#8b5cf6', border: '#ddd6fe' }
+    };
+  }
+  return {
+    background: '#475569',
+    border: '#94a3b8',
+    highlight: { background: '#334155', border: '#e2e8f0' },
+    hover: { background: '#64748b', border: '#cbd5e1' }
+  };
+}
+
+function refreshNodeFilterOptions() {
+  const list = document.getElementById('node-filter-list');
+  if (!list || !graphNodes) return;
+  const items = graphNodes.get();
+  const options = items
+    .slice(0, 1200)
+    .map(n => `<option value="${escapeHtml(n.label)}" data-id="${escapeHtml(n.id)}"></option>`)
+    .join('');
+  list.innerHTML = options;
+}
+
+function focusNodeFromInput() {
+  if (!network || !graphNodes) return;
+  const text = (document.getElementById('node-filter-input').value || '').trim().toLowerCase();
+  if (!text) return;
+  const match = graphNodes.get().find(n =>
+    (n.label || '').toLowerCase() === text ||
+    (n.label || '').toLowerCase().includes(text) ||
+    (n.id || '').toLowerCase().includes(text)
+  );
+  if (!match) return;
+  selectedNodeId = match.id;
+  setInspector(match);
+  network.focus(match.id, { scale: 1.1, animation: true });
+  network.selectNodes([match.id]);
+}
+
+function setInspector(node) {
+  const content = document.getElementById('inspector-content');
+  const hint = document.getElementById('inspector-hint');
+  const neighborsWrap = document.getElementById('inspector-neighbors');
+  if (!node) {
+    selectedNodeId = null;
+    content.style.display = 'none';
+    hint.style.display = 'block';
+    neighborsWrap.innerHTML = '';
+    return;
+  }
+  selectedNodeId = node.id;
+  hint.style.display = 'none';
+  content.style.display = 'block';
+  document.getElementById('inspector-label').textContent = node.label || node.id.split('/').pop();
+  document.getElementById('inspector-uri').textContent = node.id;
+  document.getElementById('inspector-instances').textContent = (node.instances || 0).toLocaleString();
+  const neighbors = getNodeNeighbors(node.id);
+  document.getElementById('inspector-degree').textContent = String(neighbors.length);
+  neighborsWrap.innerHTML = neighbors.length
+    ? neighbors.slice(0, 10).map(neighbor => `
+        <button type="button" class="ontology-chip" onclick="focusNodeById(decodeURIComponent('${encodeURIComponent(neighbor.id)}'))">
+          <span class="ontology-legend-swatch" style="background:${neighbor.color};"></span>
+          <span class="ontology-chip-label">${escapeHtml(neighbor.label)}</span>
+        </button>
+      `).join('')
+    : '<span class="result-count">Chưa có kết nối hiển thị.</span>';
+}
+
+function getNodeNeighbors(nodeId) {
+  if (!graphNodes || !graphEdges) return [];
+  const items = [];
+  const seen = new Set();
+  graphEdges.get().forEach(edge => {
+    if (edge.from !== nodeId && edge.to !== nodeId) return;
+    const otherId = edge.from === nodeId ? edge.to : edge.from;
+    if (seen.has(otherId)) return;
+    seen.add(otherId);
+    const other = graphNodes.get(otherId);
+    if (!other) return;
+    items.push({
+      id: otherId,
+      label: other.label || otherId.split('/').pop(),
+      color: relationPalette[edge.label] || relationPalette.other
+    });
+  });
+  return items.sort((a, b) => a.label.localeCompare(b.label));
+}
+
+function focusNodeById(nodeId) {
+  if (!graphNodes || !network) return;
+  const node = graphNodes.get(nodeId);
+  if (!node) return;
+  setInspector(node);
+  network.focus(nodeId, { scale: 1.05, animation: true });
+  network.selectNodes([nodeId]);
+}
+
+function focusSelectedNode() {
+  if (selectedNodeId) focusNodeById(selectedNodeId);
+}
+
+function refreshGraphStats() {
+  const visibleNodes = graphNodes ? graphNodes.get().length : 0;
+  const visibleEdges = graphEdges ? graphEdges.get().length : 0;
+  document.getElementById('graph-visible-nodes').textContent = visibleNodes.toLocaleString();
+  document.getElementById('graph-visible-edges').textContent = visibleEdges.toLocaleString();
+  document.getElementById('graph-current-mode').textContent =
+    (document.getElementById('graph-mode').selectedOptions[0].text || '').split(' ')[0] || '-';
+  const topNode = graphNodes && graphNodes.get().sort((a, b) => (b.instances || 0) - (a.instances || 0))[0];
+  document.getElementById('graph-top-class').textContent = topNode ? topNode.label : '-';
+}
+
+function refreshRelationLegend() {
+  const wrap = document.getElementById('relation-legend');
+  if (!wrap) return;
+  const counts = {};
+  (graphEdges ? graphEdges.get() : []).forEach(edge => {
+    const label = edge.label || 'other';
+    counts[label] = (counts[label] || 0) + 1;
+  });
+  const labels = ['rdfs:subClassOf', 'rdfs:domain', 'rdfs:range', 'owl:equivalentClass'];
+  let rows = labels.map(label => `
+    <div class="ontology-legend-item">
+      <span class="ontology-legend-left">
+        <span class="ontology-legend-swatch" style="background:${relationPalette[label] || relationPalette.other};"></span>
+        <span>${label}</span>
+      </span>
+      <span class="ontology-legend-count">${(counts[label] || 0).toLocaleString()}</span>
+    </div>
+  `).join('');
+  const otherCount = Object.entries(counts).filter(([k]) => !labels.includes(k)).reduce((s, [, v]) => s + v, 0);
+  if (otherCount > 0) {
+    rows += `
+    <div class="ontology-legend-item">
+      <span class="ontology-legend-left">
+        <span class="ontology-legend-swatch" style="background:${relationPalette.other};"></span>
+        <span>khác</span>
+      </span>
+      <span class="ontology-legend-count">${otherCount.toLocaleString()}</span>
+    </div>`;
+  }
+  wrap.innerHTML = rows;
+}
+
+async function loadOntologyGraph() {
+  const mode = document.getElementById('graph-mode').value;
+  const relation = document.getElementById('relation-filter').value;
+  if (graphLoaded && network && loadedMode === mode && loadedRelation === relation) return;
+  const fetchMode = mode === 'hub' ? 'hierarchy' : mode;
+  const limit = (fetchMode === 'schema' || fetchMode === 'all') ? 80 : 165;
+  const cacheKey = `${fetchMode}|${relation}|${limit}`;
+  const container = document.getElementById('ontology-graph');
+  let data = graphDataCache.get(cacheKey);
+  if (!data) {
+    container.innerHTML = '<div style="padding:1.25rem;color:#94a3b8;font-size:0.95rem;">Đang tải graph…</div>';
+    const res = await fetch(
+      '/ontology/graph?limit=' + limit + '&mode=' + encodeURIComponent(fetchMode) + '&relation=' + encodeURIComponent(relation)
+    );
+    data = await res.json();
+    graphDataCache.set(cacheKey, data);
+  }
+  if (!graphLoaded || !network) {
+    graphNodes = new vis.DataSet([]);
+    graphEdges = new vis.DataSet([]);
+    mergeGraphData(data);
+  } else {
+    graphNodes.clear();
+    graphEdges.clear();
+    mergeGraphData(data);
+  }
+  const isHierarchy = mode === 'hierarchy';
+  const isHub = mode === 'hub';
+  const edgeSmooth = isHierarchy
+    ? { enabled: true, type: 'cubicBezier', forceDirection: 'vertical', roundness: 0.22 }
+    : isHub
+      ? { enabled: true, type: 'continuous', roundness: 0.55 }
+      : { enabled: true, type: 'dynamic', roundness: 0.45 };
+  const options = {
+    autoResize: true,
+    layout: isHierarchy
+      ? {
+          improvedLayout: true,
+          hierarchical: {
+            enabled: true,
+            direction: 'UD',
+            nodeSpacing: 210,
+            levelSeparation: 220,
+            sortMethod: 'directed'
+          }
+        }
+      : isHub
+        ? { improvedLayout: false, randomSeed: 42 }
+        : { improvedLayout: true, randomSeed: 42 },
+    physics: isHierarchy || isHub
+      ? { enabled: false }
+      : {
+          enabled: true,
+          stabilization: { enabled: true, iterations: 140, fit: true },
+          barnesHut: {
+            gravitationalConstant: -6200,
+            centralGravity: 0.06,
+            springLength: 155,
+            springConstant: 0.028,
+            avoidOverlap: 0.92
+          },
+          minVelocity: 0.65
+        },
+    nodes: {
+      shape: 'dot',
+      scaling: { min: 14, max: 36 },
+      shadow: {
+        enabled: true,
+        color: 'rgba(0,0,0,0.38)',
+        size: 10,
+        x: 0,
+        y: 3
+      },
+      chosen: {
+        node(values, id, selected, hovering) {
+          if (selected) {
+            values.borderWidth = 4;
+            values.borderColor = '#fbbf24';
+          } else if (hovering) {
+            values.borderWidth = 3;
+            values.borderColor = '#fde68a';
+          }
+        },
+        label(values, id, selected, hovering) {
+          if (selected) {
+            values.size = 13;
+            values.color = '#0f172a';
+          }
+        }
+      },
+      font: {
+        size: 14,
+        color: '#0f172a',
+        face: 'Inter, Be Vietnam Pro, system-ui, sans-serif',
+        strokeWidth: 2,
+        strokeColor: 'rgba(255, 255, 255, 0.7)'
+      },
+      borderWidth: 2,
+      margin: 10
+    },
+    edges: {
+      smooth: edgeSmooth,
+      selectionWidth: 3,
+      font: {
+        size: isHub ? 12 : 11,
+        color: '#0f172a',
+        strokeWidth: 1,
+        strokeColor: 'rgba(255, 255, 255, 0.75)',
+        align: 'middle'
+      }
+    },
+    interaction: {
+      hover: true,
+      tooltipDelay: 60,
+      multiselect: false,
+      navigationButtons: true,
+      hideEdgesOnDrag: false,
+      hideEdgesOnZoom: false
+    }
+  };
+  if (!network) {
+    network = new vis.Network(container, { nodes: graphNodes, edges: graphEdges }, options);
+    network.on('click', function (params) {
+      if (params.nodes && params.nodes[0]) {
+        const node = graphNodes.get(params.nodes[0]);
+        setInspector(node);
+      } else {
+        setInspector(null);
+      }
+    });
+    network.on('doubleClick', function (params) {
+      if (params.nodes && params.nodes[0]) {
+        window.location.href = '/ontology/class?uri=' + encodeURIComponent(params.nodes[0]);
+      }
+    });
+    network.on('stabilizationIterationsDone', function () {
+      if (!isHierarchy && !isHub) {
+        network.setOptions({ physics: { enabled: false } });
+      }
+    });
+  } else {
+    network.setData({ nodes: graphNodes, edges: graphEdges });
+    network.setOptions(options);
+    if (!isHierarchy && !isHub) {
+      network.setOptions({ physics: { enabled: true } });
+      network.stabilize(140);
+    }
+  }
+  loadedMode = mode;
+  loadedRelation = relation;
+  graphLoaded = true;
+  applyRelationFilter();
+  setInspector(null);
+  if (isHub) {
+    applyHubRadialLayout();
+  } else {
+    network.fit({
+      animation: { duration: 380, easingFunction: 'easeInOutQuad' },
+      minZoomLevel: 0.28,
+      maxZoomLevel: 1.35,
+      padding: 40
+    });
+  }
+
+  // Warm cache for relation switching in the same mode.
+  const relationOpts = ['all', 'rdfs:subClassOf', 'rdfs:domain', 'rdfs:range', 'owl:equivalentClass'];
+  for (const rel of relationOpts) {
+    const key = `${fetchMode}|${rel}|${limit}`;
+    if (graphDataCache.has(key) || rel === relation) continue;
+    fetch('/ontology/graph?limit=' + limit + '&mode=' + encodeURIComponent(fetchMode) + '&relation=' + encodeURIComponent(rel))
+      .then(r => r.json())
+      .then(payload => graphDataCache.set(key, payload))
+      .catch(() => {});
+  }
+}
+
+async function expandSelectedNode() {
+  if (!selectedNodeId) return;
+  if (!graphLoaded) await loadOntologyGraph();
+  const res = await fetch('/ontology/expand?limit=180&uri=' + encodeURIComponent(selectedNodeId));
+  const data = await res.json();
+  mergeGraphData(data);
+  if (document.getElementById('graph-mode').value === 'hub') {
+    applyHubRadialLayout();
+  } else if (network) {
+    network.focus(selectedNodeId, { scale: 1.0, animation: true });
+  }
+}
+
+function openSelectedClass() {
+  if (!selectedNodeId) return;
+  window.location.href = '/ontology/class?uri=' + encodeURIComponent(selectedNodeId);
+}
+
+function fitGraph() {
+  if (network) network.fit({ animation: true });
+}
+
+function zoomInGraph() {
+  if (!network) return;
+  const scale = network.getScale() || 1;
+  network.moveTo({ scale: Math.min(scale * 1.2, 3), animation: true });
+}
+
+function zoomOutGraph() {
+  if (!network) return;
+  const scale = network.getScale() || 1;
+  network.moveTo({ scale: Math.max(scale / 1.2, 0.1), animation: true });
+}
+
+function toggleGraphFullscreen() {
+  const panel = document.getElementById('ontology-graph');
+  if (!panel) return;
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+  } else {
+    panel.requestFullscreen();
+  }
+}
+
+function resetGraph() {
+  graphLoaded = false;
+  loadedMode = null;
+  loadedRelation = null;
+  selectedNodeId = null;
+  allEdges = [];
+  setInspector(null);
+  const container = document.getElementById('ontology-graph');
+  container.innerHTML = '';
+  network = null;
+  loadOntologyGraph();
+}
+
+document.getElementById('graph-mode').addEventListener('change', function () {
+  loadedMode = null;
+  loadOntologyGraph();
+});
+document.getElementById('relation-filter').addEventListener('change', function () {
+  loadedRelation = null;
+  loadOntologyGraph();
+});
+
+window.addEventListener('DOMContentLoaded', function () {
+  loadOntologyGraph();
+});
+</script>
+{% endif %}
+{% endblock %}
+

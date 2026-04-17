@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- ══ HERO ═══════════════════════════════════════════════════ -->
+<section class="hero">
+  <div class="hero-bg">
+    <div class="hero-orb orb-1"></div>
+    <div class="hero-orb orb-2"></div>
+    <div class="hero-orb orb-3"></div>
+  </div>
+  <div class="hero-content">
+    <div class="hero-badge">
+      <span>🇻🇳 Linked Open Data</span>
+    </div>
+    <h1 class="hero-title">
+      Cơ sở tri thức<br>
+      <span class="gradient-text">tiếng Việt</span>
+    </h1>
+    <p class="hero-sub">
+      VI-DBPedia là kho tri thức Linked Data nguồn mở về Việt Nam, 
+      xây dựng trên chuẩn <strong>RDF / OWL / SPARQL</strong>. 
+      Dereference URI, query bằng SPARQL, tích hợp dữ liệu toàn cầu.
+    </p>
+
+    <!-- Search bar lớn -->
+    <form class="hero-search" action="/search" method="get" id="hero-search-form">
+      <div class="search-wrap">
+        <i class="ph ph-magnifying-glass search-icon"></i>
+        <input
+          type="text" name="q"
+          placeholder="Tìm kiếm: Hà Nội, Hồ Chí Minh, Phở, Vịnh Hạ Long…"
+          id="hero-search-input"
+          autocomplete="off"
+        >
+        <button type="submit" class="btn-search">Tìm kiếm</button>
+      </div>
+      <div class="search-autocomplete" id="autocomplete-list"></div>
+    </form>
+
+    <div class="hero-actions">
+      <a href="/sparql" class="btn btn-primary">
+        <i class="ph ph-code"></i> SPARQL Endpoint
+      </a>
+      <a href="/search" class="btn btn-ghost">
+        <i class="ph ph-globe"></i> Khám phá dữ liệu
+      </a>
+    </div>
+  </div>
+
+  <div class="hero-visual">
+    <div class="rdf-graph-anim" id="rdf-canvas-wrap">
+      <canvas id="rdf-canvas"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- ══ FEATURED: danh nhân & địa danh (ưu tiên hiển thị) ═══════ -->
+<section class="featured-section featured-section--home" aria-labelledby="featured-heading">
+  <div class="container">
+    <div class="section-header">
+      <h2 id="featured-heading">Khám phá tri thức Việt Nam</h2>
+      <p class="section-lead">Danh nhân lịch sử và địa danh trọng điểm trong cơ sở dữ liệu</p>
+      <div class="featured-pills" role="list">
+        <span class="featured-pill featured-pill--figure" role="listitem">Danh nhân lịch sử</span>
+        <span class="featured-pill featured-pill--place" role="listitem">Địa danh trọng điểm</span>
+      </div>
+    </div>
+    <div class="cards-grid cards-grid--featured">
+      {% for e in featured %}
+      <a href="/resource/{{ e.name | urlencode }}" class="entity-card {{ e.card_class }}" id="card-{{ loop.index }}">
+        {% if e.depiction %}
+        <div class="card-img" style="background-image: url('{{ e.depiction }}')">
+          <span class="card-type-badge">{{ e.type_icon }} {{ e.type_label }}</span>
+        </div>
+        {% else %}
+        <div class="card-img card-img-placeholder">
+          <span style="font-size:3rem">{{ e.type_icon }}</span>
+          <span class="card-type-badge">{{ e.type_label }}</span>
+        </div>
+        {% endif %}
+        <div class="card-body">
+          <h3 class="card-title">{{ e.label_vi }}</h3>
+          <p class="card-desc">{{ e.comment }}</p>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    <div class="section-cta">
+      <a href="/search" class="btn btn-outline">
+        <i class="ph ph-list"></i> Xem tất cả entities
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- ══ STATS ══════════════════════════════════════════════════ -->
+<section class="stats-section">
+  <div class="container">
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon">🔗</div>
+        <div class="stat-number" id="stat-triples">{{ "{:,}".format(stats.total_triples) }}</div>
+        <div class="stat-label">RDF Triples</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">📚</div>
+        <div class="stat-number" id="stat-entities">{{ "{:,}".format(stats.total_entities) }}</div>
+        <div class="stat-label">Entities</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🏷️</div>
+        <div class="stat-number" id="stat-classes">{{ "{:,}".format(stats.total_classes) }}</div>
+        <div class="stat-label">Classes / kiểu (OWL &amp; P31)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">⭐</div>
+        <div class="stat-number" id="stat-stars">5</div>
+        <div class="stat-label">Linked Data Stars</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ SPARQL QUICK TRY ════════════════════════════════════════ -->
+<section class="sparql-promo">
+  <div class="container">
+    <div class="promo-grid">
+      <div class="promo-text">
+        <div class="promo-badge">SPARQL 1.1</div>
+        <h2>Query dữ liệu ngay tại đây</h2>
+        <p>VI-DBPedia cung cấp SPARQL endpoint đầy đủ. Truy vấn entities, relationships và attributes bằng SPARQL.</p>
+        <a href="/sparql" class="btn btn-primary">
+          <i class="ph ph-terminal"></i> Mở SPARQL Editor
+        </a>
+      </div>
+      <div class="promo-code">
+        <div class="code-window">
+          <div class="code-toolbar">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="code-tool-title">SPARQL Query</span>
+          </div>
+          <pre class="code-body"><code><span class="kw">PREFIX</span> rdfs: &lt;http://www.w3.org/2000/01/rdf-schema#&gt;
+<span class="kw">PREFIX</span> dbo:  &lt;http://dbpedia.org/ontology/&gt;
+<span class="kw">PREFIX</span> vidb: &lt;http://vi.dbpedia.org/resource/&gt;
+
+<span class="kw">SELECT</span> ?city ?label ?pop <span class="kw">WHERE</span> {
+  ?city <span class="kw">a</span> dbo:City ;
+        rdfs:label ?label ;
+        dbo:populationTotal ?pop .
+  <span class="kw">FILTER</span>(lang(?label) = <span class="str">"vi"</span>)
+}
+<span class="kw">ORDER BY DESC</span>(?pop)</code></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 5-STAR LINKED DATA ══════════════════════════════════════ -->
+<section class="stars-section">
+  <div class="container">
+    <div class="section-header">
+      <h2>Tiêu chuẩn 5-Star Linked Data</h2>
+      <p>VI-DBPedia tuân thủ đầy đủ mô hình 5-star của Tim Berners-Lee</p>
+    </div>
+    <div class="stars-grid">
+      <div class="star-item achieved"><span class="star-num">★</span><p>Dữ liệu mở, bất kỳ định dạng nào</p></div>
+      <div class="star-item achieved"><span class="star-num">★★</span><p>Định dạng có cấu trúc (RDF/Turtle)</p></div>
+      <div class="star-item achieved"><span class="star-num">★★★</span><p>Định dạng mở, phi độc quyền</p></div>
+      <div class="star-item achieved"><span class="star-num">★★★★</span><p>URI dereferenceable (HTTP)</p></div>
+      <div class="star-item achieved"><span class="star-num">★★★★★</span><p>Liên kết tới DBpedia, Wikidata toàn cầu</p></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{# ?v= bắt buộc trình duyệt tải lại JS sau khi sửa (tránh cache cũ làm số stats sai) #}
+<script src="/static/js/home.js?v=3"></script>
+{% endblock %}

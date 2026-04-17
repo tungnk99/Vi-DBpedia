@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container about-page" style="max-width: 800px; padding-top: 4rem; padding-bottom: 4rem;">
+  <div class="card" style="padding: 3rem;">
+    <h1 style="margin-bottom: 1.5rem; background: var(--bg-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Giới thiệu VI-DBPedia</h1>
+    
+    <p style="font-size: 1.1rem; line-height: 1.7; color: var(--text-muted); margin-bottom: 2rem;">
+      <strong>VI-DBPedia</strong> là nỗ lực xây dựng một cơ sở tri thức mở (Knowledge Graph) dành riêng cho tiếng Việt, tuân thủ các tiêu chuẩn Semantic Web và Linked Open Data của W3C.
+    </p>
+
+    <h2 style="margin-top: 2rem; margin-bottom: 1rem; color: var(--text-color); border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">Mục tiêu dự án</h2>
+    <ul style="list-style-type: disc; padding-left: 1.5rem; color: var(--text-muted); line-height: 1.7; margin-bottom: 2rem;">
+      <li>Cung cấp dữ liệu gốc tiếng Việt chất lượng cao dưới dạng RDF.</li>
+      <li>Hỗ trợ truy vấn dữ liệu linh hoạt thông qua SPARQL endpoint.</li>
+      <li>Cung cấp các URI có thể dereference (Content Negotiation: HTML, Turtle, JSON-LD).</li>
+      <li>Liên kết chặt chẽ với các cơ sở tri thức toàn cầu như DBpedia và Wikidata.</li>
+    </ul>
+
+    <h2 style="margin-top: 2rem; margin-bottom: 1rem; color: var(--text-color); border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">Công nghệ sử dụng</h2>
+    <ul style="list-style-type: none; padding: 0; color: var(--text-muted); line-height: 1.7;">
+      <li style="margin-bottom: 0.5rem;"><i class="ph ph-check-circle" style="color: var(--primary-color);"></i> <strong>Lưu trữ & Query:</strong> Python <code>rdflib</code></li>
+      <li style="margin-bottom: 0.5rem;"><i class="ph ph-check-circle" style="color: var(--primary-color);"></i> <strong>Backend Framework:</strong> FastAPI</li>
+      <li style="margin-bottom: 0.5rem;"><i class="ph ph-check-circle" style="color: var(--primary-color);"></i> <strong>Giao diện:</strong> Jinja2 Templates, Vanilla CSS (Glassmorphism design)</li>
+    </ul>
+
+    <div style="margin-top: 3rem; text-align: center;">
+      <a href="/search" class="btn btn-primary" style="margin-right: 1rem;">Khám phá dữ liệu</a>
+      <a href="/sparql" class="btn btn-outline">Thử SPARQL</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

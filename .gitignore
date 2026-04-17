@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+env/
+
+# Local / secrets
+.env
+
+# App local store (khi không dùng Fuseki)
+oxigraph_db/
+
+# Build / cache
+*.log
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Dữ liệu thô (dump lớn, không nên commit)
+data/raw/
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+oxigraph_*

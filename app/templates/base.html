@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="VI-DBPedia – Cơ sở tri thức Linked Data tiếng Việt, dựa trên RDF/OWL và chuẩn Semantic Web.">
+  <title>{% block title %}{{ title | default('VI-DBPedia') }}{% endblock %}</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web@2.1.1/src/index.js" defer></script>
+
+  <link rel="stylesheet" href="/static/css/style.css">
+  {% block head %}{% endblock %}
+</head>
+<body class="theme-dbpedia-light">
+
+<!-- ═══════════════════════════════════════════════════════════
+     NAV BAR
+════════════════════════════════════════════════════════════ -->
+<nav class="navbar" id="navbar">
+  <div class="nav-container">
+    <a href="/" class="nav-brand">
+      <span class="brand-icon">🌐</span>
+      <span class="brand-text">VI<span class="brand-accent">-DBPedia</span></span>
+    </a>
+
+    <div class="nav-links">
+      <a href="/" class="nav-link {% if request.url.path == '/' %}active{% endif %}">
+        <i class="ph ph-house"></i> Trang chủ
+      </a>
+      <a href="/search" class="nav-link {% if '/search' in request.url.path %}active{% endif %}">
+        <i class="ph ph-magnifying-glass"></i> Tìm kiếm
+      </a>
+      <a href="/sparql" class="nav-link {% if '/sparql' in request.url.path %}active{% endif %}">
+        <i class="ph ph-code"></i> SPARQL
+      </a>
+      <a href="/ontology" class="nav-link {% if '/ontology' in request.url.path %}active{% endif %}">
+        <i class="ph ph-tree-structure"></i> Ontology
+      </a>
+      <a href="/about" class="nav-link {% if '/about' in request.url.path %}active{% endif %}">
+        <i class="ph ph-info"></i> Giới thiệu
+      </a>
+    </div>
+
+    <!-- Search mini -->
+    <form class="nav-search" action="/search" method="get">
+      <input type="text" name="q" placeholder="Tìm kiếm…" id="nav-search-input" autocomplete="off">
+      <button type="submit"><i class="ph ph-magnifying-glass"></i></button>
+    </form>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════
+     MAIN CONTENT
+════════════════════════════════════════════════════════════ -->
+<main class="main-content">
+  {% block content %}{% endblock %}
+</main>
+
+<!-- ═══════════════════════════════════════════════════════════
+     FOOTER
+════════════════════════════════════════════════════════════ -->
+<footer class="footer">
+  <div class="footer-container">
+    <div class="footer-brand">
+      <span class="brand-icon">🌐</span>
+      <strong>VI-DBPedia</strong>
+      <p>Cơ sở tri thức Linked Data tiếng Việt</p>
+    </div>
+    <div class="footer-links">
+      <div class="footer-col">
+        <h4>Dữ liệu</h4>
+        <a href="/sparql">SPARQL Endpoint</a>
+        <a href="/resource/Việt_Nam">Việt Nam</a>
+        <a href="/resource/Hà_Nội">Hà Nội</a>
+      </div>
+      <div class="footer-col">
+        <h4>Chuẩn mực</h4>
+        <a href="https://www.w3.org/RDF/" target="_blank">RDF 1.1</a>
+        <a href="https://www.w3.org/TR/sparql11-query/" target="_blank">SPARQL 1.1</a>
+        <a href="https://www.w3.org/TR/owl2-overview/" target="_blank">OWL 2</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>© 2026 VI-DBPedia · Built with <span style="color:#f87171">♥</span> bằng Python + FastAPI + rdflib</p>
+    </div>
+  </div>
+</footer>
+
+<script src="/static/js/main.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

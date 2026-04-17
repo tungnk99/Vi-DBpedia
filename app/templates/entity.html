@@ -1,0 +1,510 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="entity-page">
+
+  <!-- ══ BREADCRUMB ══════════════════════════════════════════ -->
+  <div class="container">
+    <nav class="breadcrumb">
+      <a href="/">Trang chủ</a>
+      <i class="ph ph-caret-right"></i>
+      <a href="/search">Entities</a>
+      <i class="ph ph-caret-right"></i>
+      <span>{{ entity.label_vi }}</span>
+    </nav>
+  </div>
+
+  <!-- ══ HERO ENTITY ═════════════════════════════════════════ -->
+  <div class="entity-hero">
+    <div class="entity-hero-bg"></div>
+    <div class="container">
+      <div class="entity-hero-inner">
+
+        <!-- Hình ảnh -->
+        <div class="entity-img-wrap">
+          {% if entity.depiction %}
+          <img src="{{ entity.depiction }}" alt="{{ entity.label_vi }}" class="entity-img" loading="lazy">
+          {% else %}
+          <div class="entity-img-placeholder">
+            {% if entity.types %}
+            <span style="font-size:4rem">{{ entity.types[0].icon }}</span>
+            {% else %}
+            <span style="font-size:4rem">📚</span>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Thông tin chính -->
+        <div class="entity-hero-info">
+          <!-- Type badges -->
+          <div class="type-badges">
+            {% for t in entity.types %}
+            <span class="type-badge">{{ t.icon }} {{ t.label }}</span>
+            {% endfor %}
+          </div>
+
+          <h1 class="entity-title">{{ entity.label_vi }}</h1>
+          {% if entity.label_en %}
+          <p class="entity-title-en">{{ entity.label_en }}</p>
+          {% endif %}
+
+          <!-- URI dereferenceable -->
+          <div class="entity-uri">
+            <i class="ph ph-link"></i>
+            <a href="{{ entity.uri }}" class="uri-link" title="URI dereferenceable">{{ entity.uri }}</a>
+          </div>
+
+          <!-- Description -->
+          {% if entity.comment_vi %}
+          <p class="entity-desc">{{ entity.comment_vi }}</p>
+          {% elif entity.comment_en %}
+          <p class="entity-desc" style="font-style:italic">{{ entity.comment_en }}</p>
+          {% endif %}
+
+          <!-- Content negotiation buttons -->
+          <div class="content-neg">
+            <span class="cn-label">Xem dưới dạng:</span>
+            <a href="{{ entity.uri }}" class="cn-btn active" onclick="switchView('html', event)">HTML</a>
+            <a href="{{ entity.uri }}" id="btn-turtle" class="cn-btn" onclick="switchView('turtle', event)">Turtle</a>
+            <a href="{{ entity.uri }}" id="btn-jsonld" class="cn-btn" onclick="switchView('jsonld', event)">JSON-LD</a>
+            <a href="{{ entity.uri }}" id="btn-rdf" class="cn-btn" onclick="switchView('rdf', event)">RDF</a>
+            <a href="{{ entity.uri }}" id="btn-xml" class="cn-btn" onclick="switchView('xml', event)">XML</a>
+            <a href="/sparql?query=SELECT+%3Fp+%3Fo+WHERE+%7B+%3C{{ entity.uri | urlencode }}%3E+%3Fp+%3Fo+%7D+ORDER+BY+%3Fp" class="cn-btn cn-btn-sparql">
+              <i class="ph ph-code"></i> SPARQL
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PROPERTIES TABLE ════════════════════════════════════ -->
+  <div class="container entity-body">
+    <div class="entity-main">
+      <section class="about-entity">
+        <h2 class="about-title">About: <a href="{{ entity.uri }}">{{ entity.label_vi }}</a></h2>
+        <p class="about-meta">
+          An Entity of Type:
+          {% if entity.types %}
+            {% for t in entity.types %}
+              <a href="{{ t.uri }}" target="_blank">{{ t.label }}</a>{% if not loop.last %}, {% endif %}
+            {% endfor %}
+          {% else %}
+            <span>unknown</span>
+          {% endif %}
+          , from Data Space: <a href="http://vi.dbpedia.org" target="_blank">vi.dbpedia.org</a>
+        </p>
+      </section>
+
+      <!-- Bảng properties -->
+      <section class="props-section card" id="props-section">
+        <h2 class="section-title"><i class="ph ph-table"></i> Property / Value</h2>
+        {% if entity.props %}
+        <table class="props-table" id="props-table">
+          <thead>
+            <tr><th>Thuộc tính</th><th>Giá trị</th></tr>
+          </thead>
+          <tbody>
+            {% for prop in entity.props %}
+            <tr>
+              <td class="prop-name">
+                {% if prop["uri"] %}
+                  <a href="{{ prop['uri'] }}" target="_blank" class="prop-link external">
+                    {{ prop["label"] }}
+                  </a>
+                {% else %}
+                  {{ prop["label"] }}
+                {% endif %}
+              </td>
+              <td class="prop-values">
+                {% for v in prop["values"] %}
+                  {% if v.type == 'internal_link' %}
+                    <a href="/resource/{{ v.name | urlencode }}" class="prop-link internal">
+                      <i class="ph ph-link"></i> {{ v.label }}
+                    </a>
+                  {% elif v.type == 'external_link' %}
+                    <a href="{{ v.uri }}" target="_blank" class="prop-link external">
+                      <i class="ph ph-arrow-square-out"></i>
+                      {{ v.label | truncate(60) }}
+                    </a>
+                  {% elif v.type == 'literal_vi' %}
+                    <span class="literal vi">{{ v.value }}</span>
+                  {% elif v.type == 'literal_en' %}
+                    <span class="literal en" title="English">{{ v.value }}</span>
+                  {% else %}
+                    <span class="literal">{{ v.value }}</span>
+                  {% endif %}
+                {% endfor %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="empty-msg">Không có thuộc tính nào.</p>
+        {% endif %}
+      </section>
+
+      <!-- Linked Data Viewer -->
+      <section class="raw-section card" id="raw-section" style="display:none">
+        <div class="raw-toolbar">
+          <h3 id="raw-title">Linked Data Viewer</h3>
+          <div class="raw-toolbar-actions">
+            <button id="btn-copy-jsonld" class="btn btn-sm btn-outline" style="display:none" onclick="copyJsonLd(event)">
+              <i class="ph ph-copy"></i> Copy
+            </button>
+            <button class="btn-icon" onclick="switchView('html')"><i class="ph ph-x"></i></button>
+          </div>
+        </div>
+
+        <div id="viewer-turtle" class="viewer-pane" style="display:none">
+          <p class="viewer-help">Dạng bảng triple theo resource hiện tại.</p>
+          <div class="viewer-table-wrap">
+            <table class="props-table viewer-table">
+              <thead>
+                <tr><th>Predicate</th><th>Object</th></tr>
+              </thead>
+              <tbody id="turtle-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="viewer-jsonld" class="viewer-pane" style="display:none">
+          <p class="viewer-help" id="raw-format-help">JSON-LD format giống DBpedia data view.</p>
+          <pre id="raw-content" class="raw-pre"></pre>
+        </div>
+      </section>
+    </div>
+
+    <aside class="entity-sidebar">
+      <!-- Bản đồ nếu có tọa độ -->
+      {% if entity.lat and entity.lon %}
+      <div class="card sidebar-card" id="map-card">
+        <h3><i class="ph ph-map-pin"></i> Vị trí</h3>
+        <div id="map" style="height:220px; border-radius:12px; overflow:hidden; background:#1e293b;">
+        </div>
+        <p class="map-coords">
+          <i class="ph ph-crosshair"></i>
+          {{ entity.lat }}°N, {{ entity.lon }}°E
+        </p>
+      </div>
+      {% endif %}
+
+      {% if entity.related_entities %}
+      <div class="card sidebar-card">
+        <h3><i class="ph ph-share-network"></i> Entity liên quan</h3>
+        <ul class="sameas-list">
+          {% for rel in entity.related_entities %}
+          <li>
+            <span class="sa-icon">🧩</span>
+            <a href="/resource/{{ rel.name | urlencode }}" title="{{ rel.uri }}">
+              {{ rel.label }}
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      <!-- Tìm kiếm classes -->
+      <div class="card sidebar-card">
+        <h3><i class="ph ph-magnifying-glass"></i> Tìm kiếm classes</h3>
+        <form method="get" action="/ontology" class="search-bar-form" style="margin:0 0 0.75rem;">
+          <div class="search-wrap" style="max-width:none;">
+            <input type="text" name="q" placeholder="Ví dụ: Person, City, Place...">
+            <button type="submit" class="btn-search">Tìm</button>
+          </div>
+        </form>
+        {% if entity.types %}
+        <ul class="sameas-list">
+          {% for t in entity.types %}
+          <li>
+            <span class="sa-icon">{{ t.icon }}</span>
+            <a href="/ontology?q={{ t.label | urlencode }}">{{ t.label }}</a>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty-msg" style="margin:0;">Chưa có class gợi ý cho entity này.</p>
+        {% endif %}
+      </div>
+
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ENTITY_URI = "{{ entity.uri }}";
+const RESOURCE_PATH = window.location.pathname;
+const LAT = {{ entity.lat or 'null' }};
+const LON = {{ entity.lon or 'null' }};
+let turtleLoaded = false;
+let jsonldLoaded = false;
+let rdfLoaded = false;
+let xmlLoaded = false;
+
+function setActiveButton(fmt) {
+  document.querySelectorAll('.cn-btn').forEach(b => b.classList.remove('active'));
+  if (fmt === 'html') {
+    document.querySelector('.cn-btn').classList.add('active');
+  } else if (fmt === 'turtle') {
+    document.getElementById('btn-turtle').classList.add('active');
+  } else if (fmt === 'jsonld') {
+    document.getElementById('btn-jsonld').classList.add('active');
+  } else if (fmt === 'rdf') {
+    document.getElementById('btn-rdf').classList.add('active');
+  } else if (fmt === 'xml') {
+    document.getElementById('btn-xml').classList.add('active');
+  }
+}
+
+function setViewerPane(fmt) {
+  document.getElementById('viewer-turtle').style.display = fmt === 'turtle' ? 'block' : 'none';
+  document.getElementById('viewer-jsonld').style.display = ['jsonld', 'rdf', 'xml'].includes(fmt) ? 'block' : 'none';
+}
+
+function escapeHtml(text) {
+  return String(text)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function shortUri(uri) {
+  if (uri.includes('#')) return uri.split('#').pop();
+  const tail = uri.split('/').pop() || uri;
+  try {
+    return decodeURIComponent(tail);
+  } catch {
+    return tail;
+  }
+}
+
+const PREFIX_MAP = [
+  ['http://www.w3.org/1999/02/22-rdf-syntax-ns#', 'rdf'],
+  ['http://www.w3.org/2000/01/rdf-schema#', 'rdfs'],
+  ['http://www.w3.org/2002/07/owl#', 'owl'],
+  ['http://www.wikidata.org/entity/', 'wd'],
+  ['http://www.wikidata.org/prop/direct/', 'wdt'],
+  ['http://www.wikidata.org/prop/', 'wdp'],
+  ['http://dbpedia.org/ontology/', 'dbo'],
+  ['http://dbpedia.org/resource/', 'dbr'],
+  ['http://dbpedia.org/property/', 'dbp'],
+  ['http://www.w3.org/ns/prov#', 'prov'],
+  ['http://schema.org/', 'schema'],
+  ['https://schema.org/', 'schema'],
+  ['http://www.w3.org/2004/02/skos/core#', 'skos'],
+  ['http://xmlns.com/foaf/0.1/', 'foaf'],
+  ['http://vi.dbpedia.org/resource/', 'vidb'],
+  ['http://vi.dbpedia.org/property/', 'viprop'],
+];
+
+function prefixedUri(uri) {
+  for (const [ns, prefix] of PREFIX_MAP) {
+    if (uri.startsWith(ns)) {
+      const local = uri.slice(ns.length);
+      try {
+        return `${prefix}:${decodeURIComponent(local)}`;
+      } catch {
+        return `${prefix}:${local}`;
+      }
+    }
+  }
+  return shortUri(uri);
+}
+
+function renderValueCell(v) {
+  if (!v) return '<span class="literal">-</span>';
+  if (v.type === 'uri') {
+    const safe = escapeHtml(v.value);
+    const compact = escapeHtml(prefixedUri(v.value));
+    return `<a href="${safe}" target="_blank" class="prop-link external">${compact}</a>`;
+  }
+  const lang = v['xml:lang'] || v['lang'] || '';
+  const langSuffix = lang ? ` <span class="literal-lang">(${escapeHtml(lang)})</span>` : '';
+  return `<span class="literal">${escapeHtml(v.value)}${langSuffix}</span>`;
+}
+
+async function loadTurtleTable() {
+  if (turtleLoaded) return;
+  const query = `SELECT ?p ?o WHERE { <${ENTITY_URI}> ?p ?o } ORDER BY ?p`;
+  const url = `/sparql/api?query=${encodeURIComponent(query)}`;
+  const res = await fetch(url);
+  const data = await res.json();
+  const tbody = document.getElementById('turtle-table-body');
+
+  if (data.error) {
+    tbody.innerHTML = `<tr><td colspan="2"><span class="literal">Lỗi query: ${escapeHtml(data.error)}</span></td></tr>`;
+    return;
+  }
+  const rows = (data.results && data.results.bindings) ? data.results.bindings : [];
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="2"><span class="literal">Không có dữ liệu.</span></td></tr>';
+    return;
+  }
+
+  const grouped = new Map();
+  for (const r of rows) {
+    const p = r.p?.value;
+    if (!p) continue;
+    if (!grouped.has(p)) grouped.set(p, []);
+    grouped.get(p).push(r.o);
+  }
+
+  const htmlRows = [];
+  for (const [p, values] of grouped.entries()) {
+    const pSafe = escapeHtml(p);
+    const pLabel = escapeHtml(prefixedUri(p));
+    const valueItems = values.map(v => `<li>${renderValueCell(v)}</li>`).join('');
+    htmlRows.push(`
+      <tr>
+        <td class="prop-name"><a href="${pSafe}" target="_blank" class="prop-link external">${pLabel}</a></td>
+        <td class="prop-values"><ul class="value-list">${valueItems}</ul></td>
+      </tr>
+    `);
+  }
+
+  tbody.innerHTML = htmlRows.join('');
+  turtleLoaded = true;
+}
+
+async function loadJsonLdView() {
+  if (jsonldLoaded) return;
+  const res = await fetch(`${RESOURCE_PATH}?fmt=jsonld`, {headers: {'Accept': 'application/ld+json'}});
+  const rawText = await res.text();
+  const pre = document.getElementById('raw-content');
+  pre.textContent = rawText || '(empty response)';
+
+  if (!res.ok) {
+    pre.textContent = `Không tải được JSON-LD (HTTP ${res.status}).`;
+    return;
+  }
+
+  try {
+    const obj = JSON.parse(rawText);
+    pre.textContent = JSON.stringify(obj, null, 2);
+  } catch {
+    pre.textContent = 'Không parse được JSON-LD.';
+  }
+  jsonldLoaded = true;
+}
+
+async function loadRawSerialization(fmt) {
+  const pre = document.getElementById('raw-content');
+  const acceptMap = {
+    rdf: 'application/n-triples',
+    xml: 'application/rdf+xml',
+  };
+  const loadedMap = {
+    rdf: () => rdfLoaded,
+    xml: () => xmlLoaded,
+  };
+  if (loadedMap[fmt] && loadedMap[fmt]()) return;
+
+  const res = await fetch(`${RESOURCE_PATH}?fmt=${encodeURIComponent(fmt)}`, {headers: {'Accept': acceptMap[fmt]}});
+  const rawText = await res.text();
+  pre.textContent = rawText || '(empty response)';
+  if (!res.ok) {
+    pre.textContent = `Không tải được ${fmt.toUpperCase()} (HTTP ${res.status}).`;
+    return;
+  }
+  if (fmt === 'rdf') rdfLoaded = true;
+  if (fmt === 'xml') xmlLoaded = true;
+}
+
+async function switchView(fmt, e = null) {
+  if (e) e.preventDefault();
+  setActiveButton(fmt);
+  const section = document.getElementById('raw-section');
+  const propsSection = document.getElementById('props-section');
+  const copyBtn = document.getElementById('btn-copy-jsonld');
+  if (fmt === 'html') {
+    section.style.display = 'none';
+    if (propsSection) propsSection.style.display = 'block';
+    if (copyBtn) copyBtn.style.display = 'none';
+    return;
+  }
+
+  if (propsSection) propsSection.style.display = 'none';
+  section.style.display = 'block';
+  setViewerPane(fmt);
+  const rawHelp = document.getElementById('raw-format-help');
+  if (copyBtn) {
+    copyBtn.style.display = fmt === 'jsonld' || fmt === 'rdf' || fmt === 'xml' ? 'inline-flex' : 'none';
+    copyBtn.innerHTML = '<i class="ph ph-copy"></i> Copy';
+  }
+  if (fmt === 'turtle') {
+    document.getElementById('raw-title').textContent = 'Turtle (Bảng triples)';
+    if (rawHelp) rawHelp.textContent = 'Dạng Turtle hiển thị theo bảng triple.';
+  } else if (fmt === 'jsonld') {
+    document.getElementById('raw-title').textContent = 'JSON-LD';
+    if (rawHelp) rawHelp.textContent = 'JSON-LD format giống DBpedia data view.';
+  } else if (fmt === 'rdf') {
+    document.getElementById('raw-title').textContent = 'RDF (N-Triples)';
+    if (rawHelp) rawHelp.textContent = 'RDF serialization dạng N-Triples.';
+  } else if (fmt === 'xml') {
+    document.getElementById('raw-title').textContent = 'XML (RDF/XML)';
+    if (rawHelp) rawHelp.textContent = 'RDF/XML serialization ở dạng XML.';
+  }
+
+  if (fmt === 'turtle') {
+    await loadTurtleTable();
+  } else if (fmt === 'jsonld') {
+    await loadJsonLdView();
+  } else if (fmt === 'rdf' || fmt === 'xml') {
+    await loadRawSerialization(fmt);
+  }
+}
+
+async function copyJsonLd(e) {
+  if (e) e.preventDefault();
+  const btn = document.getElementById('btn-copy-jsonld');
+  const text = document.getElementById('raw-content')?.textContent || '';
+  if (!text.trim()) return;
+
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+
+  if (btn) {
+    btn.innerHTML = '<i class="ph ph-check"></i> Đã copy';
+    setTimeout(() => {
+      btn.innerHTML = '<i class="ph ph-copy"></i> Copy';
+    }, 1500);
+  }
+}
+
+// Leaflet map
+if (LAT && LON) {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+  document.head.appendChild(link);
+
+  const script = document.createElement('script');
+  script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+  script.onload = () => {
+    const map = L.map('map').setView([LAT, LON], 10);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '© OpenStreetMap, © CARTO'
+    }).addTo(map);
+    L.marker([LAT, LON]).addTo(map)
+      .bindPopup(`<b>{{ entity.label_vi }}</b>`)
+      .openPopup();
+  };
+  document.body.appendChild(script);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,30 @@
+{
+  "_comment": "QID đối chiếu sitelink vi.wikipedia.org. Đơn vị cấp một: script gọi wdt:P150 của wd:Q881 (tại 2026-04 Wikidata trả ~34 đơn vị sau sáp nhập; muốn đủ 63/64 cũ hay đơn vị bổ sung → thêm QID vào extra_qids).",
+  "historical_figures": [
+    "Q36014",
+    "Q1347181",
+    "Q511375",
+    "Q1195391",
+    "Q313322",
+    "Q379775",
+    "Q702734",
+    "Q72083",
+    "Q711456",
+    "Q25418142",
+    "Q25418141",
+    "Q179910",
+    "Q714924",
+    "Q2705303",
+    "Q466001",
+    "Q699904",
+    "Q1184365",
+    "Q1317979",
+    "Q724317",
+    "Q2227236",
+    "Q716945",
+    "Q7022804",
+    "Q269989"
+  ],
+  "institutions": ["Q3075696"],
+  "extra_qids": []
+}

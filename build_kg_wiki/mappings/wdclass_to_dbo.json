@@ -1,0 +1,17 @@
+﻿{
+  "Q5": "http://dbpedia.org/ontology/Person",
+  "Q515": "http://dbpedia.org/ontology/City",
+  "Q6256": "http://dbpedia.org/ontology/Country",
+  "Q82794": "http://dbpedia.org/ontology/GeographicalFeature",
+  "Q27096213": "http://dbpedia.org/ontology/AdministrativeRegion",
+  "Q43229": "http://dbpedia.org/ontology/Organisation",
+  "Q4830453": "http://dbpedia.org/ontology/Organisation",
+  "Q3914": "http://dbpedia.org/ontology/EducationalInstitution",
+  "Q2385804": "http://dbpedia.org/ontology/EducationalInstitution",
+  "Q3918": "http://dbpedia.org/ontology/University",
+  "Q875538": "http://dbpedia.org/ontology/University",
+  "Q11032": "http://dbpedia.org/ontology/Newspaper",
+  "Q11424": "http://dbpedia.org/ontology/Film",
+  "Q482994": "http://dbpedia.org/ontology/Album",
+  "Q16521": "http://dbpedia.org/ontology/Taxon"
+}
