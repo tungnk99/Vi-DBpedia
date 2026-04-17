@@ -79,9 +79,19 @@ Phân tích chi tiết đối với VI-DBPedia được trình bày tại Mục 
 
 ## 3. Quy trình xây dựng và tích hợp dữ liệu
 
-Phần này mô tả logic nghiệp vụ của các pipeline trong mã nguồn dự án, nhằm làm rõ nguồn gốc và các bước biến đổi dữ liệu.
+Phần này trình bày theo hướng **ra quyết định triển khai**: vì sao hệ thống không dùng một pipeline duy nhất, khi nào chọn mỗi hướng, các đánh đổi kỹ thuật, và các bước thao tác có thể tái lập.
 
-### 3.1. Tổng quan luồng dữ liệu
+### 3.1. Vì sao cần nhiều hướng build dữ liệu?
+
+Thiết kế dữ liệu của VI-DBPedia xuất phát từ ba ràng buộc thực tế:
+
+1. **Độ phủ và chất lượng không đồng nhất giữa nguồn dữ liệu:** Wikipedia tiếng Việt, DBpedia tiếng Việt và Wikidata có điểm mạnh khác nhau; không có nguồn đơn lẻ vừa đủ rộng vừa nhất quán theo ontology DBpedia.
+2. **Chi phí xử lý và hạ tầng:** nạp toàn bộ dump đầy đủ tốn dung lượng, RAM, thời gian build; nghiên cứu thực nghiệm cần tập con ổn định, có thể tái tạo nhanh.
+3. **Mục tiêu luận văn gồm cả truy vấn nội bộ và liên kết ngoài:** cần vừa có dữ liệu kiểu DBpedia/viwiki để trình diễn tra cứu tiếng Việt, vừa có liên kết `owl:sameAs` và ánh xạ sang `dbo:` để tăng khả năng liên thông.
+
+Do đó, hệ thống chia thành ba nhánh chính (A/B/C) và một nhánh tùy chọn quy mô đầy đủ (Databus full), thay vì ép tất cả vào một quy trình duy nhất.
+
+### 3.2. Tổng quan luồng dữ liệu
 
 ```mermaid
 flowchart LR
@@ -120,53 +130,147 @@ flowchart LR
   F --> U
 ```
 
-### 3.2. Pipeline A — Từ dump Wikipedia và gói DBpedia kèm ontology
+### 3.3. Ma trận lựa chọn pipeline (nên dùng khi nào?)
 
-**Bước 1 — Thu thập dump:** `build_kg_wiki/download_viwiki_dump.py`  
-Tải tệp `viwiki-latest-pages-articles.xml.bz2` vào `data/raw/`. Đây là nguồn thô, dung lượng lớn, phù hợp khi cần trích xuất trực tiếp từ hệ thống MediaWiki.
+| Hướng | Mục tiêu chính | Ưu điểm | Nhược điểm | Nên dùng khi |
+|------|-----------------|---------|------------|--------------|
+| **Pipeline A** (viwiki/DBpedia) | Có bộ dữ liệu tiếng Việt tổng quát để truy vấn và demo | Dễ tái lập, gần ngữ cảnh Wikipedia tiếng Việt, phù hợp demo search/label | Nhiều thuộc tính `dbp:*` không đồng nhất, chưa chuẩn hóa mạnh theo `dbo:*` | Cần bản chạy ổn định nhanh cho thực nghiệm và trình diễn hệ thống |
+| **Pipeline B** (Wikidata-first clone) | Chuẩn hóa dữ liệu theo `dbo:*` từ nguồn Wikidata | Tính nhất quán thuộc tính/lớp tốt hơn ở miền đã map, thuận lợi cho truy vấn học thuật | Phụ thuộc chất lượng file map, có thể mất thông tin ở thuộc tính chưa map, cần mạng khi trích xuất | Cần đánh giá chất lượng mapping, làm bài toán chuẩn hóa ontology |
+| **Pipeline C** (`sameAs` overlay) | Tăng liên kết ngoài mà không build lại toàn bộ file lớn | Chi phí thấp, không sửa trực tiếp file nền, dễ bật/tắt | Chỉ bổ sung liên kết danh tính, không cải thiện toàn bộ chất lượng schema | Cần tăng mức 5-Star nhanh, giữ nguyên dataset hiện có |
+| **Databus full (tùy chọn)** | Độ phủ tối đa gần nguồn DBpedia chính thức | Dữ liệu phong phú, có thể khai thác sâu | Dung lượng/chi phí xử lý rất lớn, khó tái lập nhanh trong môi trường luận văn | Bài toán cần độ phủ lớn và có đủ hạ tầng lưu trữ/tính toán |
 
-**Bước 2 — Trích xuất RDF:** `extract_viwiki_to_ttl.py`  
-Đọc XML nén, trích xuất thực thể và quan hệ cơ bản. Các nhóm bộ ba điển hình gồm: `rdfs:label` (tiếng Việt), `dbo:wikiPageWikiLink`, `dbo:wikiPageRedirects`, `dct:subject`, và thuộc tính infobox dạng `dbp:`. Dữ liệu thu được mang tính chất gần Wikipedia; mức đầy đủ không tương đương toàn bộ khung trích xuất chính thức của DBpedia, song đủ để minh họa liên kết nội bộ và gán nhãn ngôn ngữ.
+### 3.4. Vì sao triển khai thực tế thường là “mix” A + B + C?
 
-**Bước 3 — Đóng gói khoảng 100 MB:** `create_rich_100mb.py`  
-Kết hợp nhiều tệp DBpedia tiếng Việt (instance-types, labels, short-abstracts, mappingbased-objects, mappingbased-literals, …) thành một tệp Turtle có quy mô kiểm soát được. Đồng thời đảm bảo có ontology DBpedia (`ontology_dbpedia.owl` từ nguồn tham chiếu, chuyển sang TTL khi cần). Đầu ra điển hình: `data/viwiki_rich_100mb.ttl` và `data/ontology_dbpedia.ttl`, sau đó được đặt vào `data_final/` phục vụ triển khai.
+Trong môi trường chạy thật, thư mục `data_final/` thường chứa đồng thời nhiều tệp TTL và `import_fuseki.py` nạp toàn bộ các tệp này vào cùng một dataset. Vì vậy hệ thống thường ở trạng thái **kết hợp nhiều pipeline**, không phải chỉ một pipeline đơn lẻ.
 
-**Ý nghĩa:** Tạo tập dữ liệu ổn định cho thực nghiệm SPARQL, duyệt ontology và đánh giá chất lượng mà không bắt buộc nạp toàn bộ phân phối DBpedia tiếng Việt.
+**Lý do phải mix:**
 
-### 3.3. Pipeline B — Ưu tiên Wikidata, chuẩn hóa theo ontology DBpedia
+1. **A cung cấp nền dữ liệu tiếng Việt dễ khai thác** (label, liên kết trang, ngữ cảnh Wikipedia), phù hợp cho tìm kiếm và demo giao diện.
+2. **B bổ sung lớp dữ liệu chuẩn hóa theo `dbo:`** ở các miền trọng tâm, giúp truy vấn học thuật ổn định hơn về schema.
+3. **C nâng mức liên kết ngoài với chi phí thấp** bằng `owl:sameAs` mà không cần build lại toàn bộ tệp nền.
 
-**Mục tiêu:** Khai thác độ phủ và tính nhất quán của Wikidata đối với một số thuộc tính, đồng thời biểu diễn lại bằng các vị ngữ `dbo:` để thống nhất với hệ sinh thái DBpedia.
+Nói cách khác, A giải bài toán **độ phủ tiếng Việt vận hành**, B giải bài toán **nhất quán ontology cục bộ**, C giải bài toán **liên thông LOD**. Ba mục tiêu này bổ sung cho nhau nên việc mix là lựa chọn thực dụng.
 
-**Thành phần chính:** `build_kg_wiki/extract_wikidata_celebrity_subset.py`  
-Thu thập tập con thực thể loại người và địa điểm với giới hạn số lượng có chủ đích. Sinh hai đầu ra:  
-- `data/wikidata_celebrity_subset.ttl`: biểu diễn thô, nhiều `wdt:P*`.  
-- `data_final/vidbpedia_clone_core.ttl`: biểu diễn sau ánh xạ sang `dbo:` và kiểu `rdf:type` tương thích DBpedia hơn.
+**Rủi ro khi mix và cách kiểm soát:**
 
-**Ánh xạ:**  
-- `build_kg_wiki/mappings/wdt_to_dbo.json`: ánh xạ mã thuộc tính Wikidata sang URI thuộc tính DBpedia hoặc FOAF, WGS84.  
-- `wdclass_to_dbo.json`: ánh xạ lớp Wikidata (QID) sang lớp `dbo:`.
+- Có thể xuất hiện song song nhiều kiểu biểu diễn (`dbp:`, `dbo:`, đôi khi `wdt:`) -> cần mô tả rõ phạm vi query cho từng thí nghiệm.
+- Có thể trùng thông tin giữa nguồn A và B -> nên ưu tiên query theo namespace chuẩn (`dbo:`) khi đánh giá học thuật.
+- Có thể tăng độ phức tạp diễn giải kết quả -> cần chụp “manifest dữ liệu” (danh sách tệp TTL đã nạp) cho từng lần chạy.
 
-**Kiểm thử:** `validate_clone_core.py`  
-Đo mức phủ ánh xạ, kiểm tra điều kiện ngữ nghĩa tối thiểu cho thực thể người và địa điểm, và thực hiện truy vấn SPARQL kiểm thử sơ bộ. Các chỉ số này phục vụ đánh giá định lượng kèm luận giải định tính trong luận văn.
+**Khuyến nghị sử dụng theo mục tiêu nghiên cứu:**
 
-### 3.4. Pipeline C — Bổ sung `owl:sameAs` Wikidata cho tập viwiki (overlay)
+- **Demo ứng dụng/tra cứu tiếng Việt:** bắt đầu từ A, thêm C khi cần liên kết ngoài.
+- **Đánh giá chất lượng ánh xạ ontology:** dùng B (có thể cộng ontology), tách riêng với A để giảm nhiễu.
+- **Báo cáo tổng hợp hệ thống:** dùng bản mix A+B+C nhưng phải ghi rõ vai trò từng lớp dữ liệu.
 
-**Mục tiêu:** Neo các thực thể `http://vi.dbpedia.org/resource/...` trong tập kiểu Wikipedia/DBpedia–Việt Nam với QID Wikidata, tăng mức liên kết ra đám mây LOD mà không phải đọc/ghi lại toàn bộ tệp lớn.
+### 3.5. Pipeline A — Từ dump Wikipedia + gói DBpedia (khuyến nghị làm baseline)
 
-**Thành phần:** `build_kg_wiki/enrich_viwiki_sameas_wikidata.py`  
-Quét các chủ thể tiền tố `vi.dbpedia.org/resource/` trong tệp nguồn (mặc định `data_final/viwiki_extracted_100mb.ttl`), truy vấn Wikidata theo lô để tìm thực thể có sitelink tới bài vi.wikipedia tương ứng, rồi ghi **tệp overlay** chủ yếu gồm các bộ ba `owl:sameAs`. Đầu ra mặc định: `data_final/viwiki_sameas_wikidata_overlay.ttl`. Tham số `--max-unique` giới hạn số URI khác nhau cần tra cứu (hữu ích khi thử nhanh); cần mạng và tuân thủ chính sách truy cập Wikidata (User-Agent).
+**Lý do chọn hướng A:**  
+Đây là đường cơ sở tốt nhất để dựng hệ thống chạy ổn định sớm: dữ liệu đủ giàu để truy vấn, cấu trúc dễ hiểu, và tương thích tốt với phần web app hiện tại.
 
-**Triển khai:** Đặt overlay cạnh các tệp khác trong `data_final/`; `import_fuseki.py` (Docker `data-loader`) nạp mọi `*.ttl` trong thư mục này khi dataset Fuseki còn trống. Chi tiết chính sách URI và vai trò `sameAs` xem `docs/URI_POLICY.md`.
+**Các bước thực hiện chi tiết:**
 
-### 3.5. Pipeline tùy chọn — Tải phân phối DBpedia đầy đủ (Databus)
+1. **Tải dump viwiki**
+   - Script: `build_kg_wiki/download_viwiki_dump.py`
+   - Đầu vào: Internet, tùy chọn phiên bản dump.
+   - Đầu ra: `data/raw/viwiki-latest-pages-articles.xml.bz2`.
 
-Thư mục `build_kg/` chứa `download_data.py` để tải các gói `.ttl.bz2` từ DBpedia Databus về `data/`. Đây là phương án quy mô đầy đủ, đòi hỏi dung lượng lưu trữ và thời gian xử lý lớn. `create_subset.py` có thể tạo tập con trong `data/subset/`.
+2. **Trích xuất RDF từ dump**
+   - Script: `build_kg_wiki/extract_viwiki_to_ttl.py`
+   - Bộ ba chính sinh ra: `rdfs:label`, `dbo:wikiPageWikiLink`, `dbo:wikiPageRedirects`, `dct:subject`, nhóm `dbp:*` từ infobox.
+   - Có thể chạy giới hạn với `--max-pages` để kiểm tra pipeline trước khi chạy full.
 
-### 3.6. Nạp dữ liệu vào kho RDF (Fuseki)
+3. **Đóng gói tập 100MB giàu ngữ nghĩa**
+   - Script: `build_kg_wiki/create_rich_100mb.py --target-mb 100`
+   - Kết hợp nhiều mảnh DBpedia VI và bảo đảm có ontology DBpedia ở dạng TTL.
+   - Đầu ra điển hình: `data/viwiki_rich_100mb.ttl`, `data/ontology_dbpedia.ttl`.
 
-`build_kg/import_fuseki.py` đọc mọi tệp `*.ttl` trong `data_final/` (biến môi trường `DATA_DIR`), gửi lần lượt tới điểm cuối nạp của Fuseki (`/ds/data?default`). **Cơ chế idempotent theo dataset:** trước khi nạp, script hỏi SPARQL `COUNT` toàn đồ thị; nếu đã có bộ ba (`count > 0`) thì **bỏ qua toàn bộ import** (tránh trùng lặp khi container `data-loader` khởi chạy lại). Khi cần nạp lại từ đầu (ví dụ thêm tệp overlay mới), phải xóa volume dữ liệu Fuseki hoặc dùng đường import thủ công. Trong môi trường Docker, thành phần `data-loader` thực thi script sau khi Fuseki ở trạng thái sẵn sàng.
+4. **Chuẩn bị dữ liệu triển khai**
+   - Copy sang `data_final/` với tên thống nhất:
+     - `viwiki_extracted_100mb.ttl`
+     - `ontology_dbpedia.ttl`
 
-**Nạp bổ sung khi Fuseki đã có dữ liệu:** có thể dùng `build_kg_wiki/import_viwiki_to_fuseki.py` với tham số `--ttl-path` trỏ tới một tệp cụ thể (theo hướng dẫn trong `README.md`).
+**Ưu điểm vận hành:** nhanh, dễ tái lập, phù hợp làm mốc so sánh cho các pipeline khác.  
+**Nhược điểm học thuật:** còn phân mảnh giữa `dbp:*` và `dbo:*`, cần pipeline B/C để tăng tính liên thông.
+
+### 3.6. Pipeline B — Wikidata-first, chuẩn hóa theo ontology DBpedia
+
+**Lý do tồn tại hướng B:**  
+Wikidata có độ phủ tốt cho nhiều thực thể và thuộc tính chuẩn hóa. Tuy nhiên truy vấn theo ngôn ngữ DBpedia cần ánh xạ `wdt:P*`/`Q*` sang `dbo:*`. Pipeline B giải bài toán này.
+
+**Các bước thực hiện chi tiết:**
+
+1. **Trích xuất tập con từ Wikidata**
+   - Script: `build_kg_wiki/extract_wikidata_celebrity_subset.py`
+   - Tạo:
+     - `data/wikidata_celebrity_subset.ttl` (raw, `wdt`-centric)
+     - `data_final/vidbpedia_clone_core.ttl` (clone, `dbo`-centric)
+
+2. **Ánh xạ thuộc tính và lớp (mapping core)**
+   - File map thuộc tính: `build_kg_wiki/mappings/wdt_to_dbo.json`
+   - File map lớp: `build_kg_wiki/mappings/wdclass_to_dbo.json`
+   - Nguyên tắc xử lý map:
+     - Nếu có map: chuyển `wdt:P*` sang URI đích (`dbo:`, `foaf:`, `geo:`...).
+     - Nếu không có map: giữ biểu diễn gốc hoặc bỏ qua theo logic script để tránh suy diễn sai ngữ nghĩa.
+     - Với lớp (`rdf:type`): map QID lớp sang `dbo:Class` để truy vấn theo ontology DBpedia dễ hơn.
+
+3. **Làm giàu liên kết cùng danh tính (mặc định bật)**
+   - Script lấy sitelink en/vi từ Wikidata và thêm `owl:sameAs` tới DBpedia en/vi.
+   - Có thể tắt bằng `--no-sitelink-sameas` khi chạy offline.
+
+4. **Kiểm thử chất lượng mapping**
+   - Script: `build_kg_wiki/validate_clone_core.py`
+   - Theo dõi các chỉ số: phủ map thuộc tính phổ biến, điều kiện semantic tối thiểu cho person/place, SPARQL smoke test.
+
+**Ưu điểm:** tăng nhất quán ngữ nghĩa trong miền đã map, thuận lợi xây truy vấn chuẩn.  
+**Nhược điểm:** phụ thuộc chất lượng map; map thiếu sẽ làm giảm độ phủ thuộc tính; cần quy trình hiệu chỉnh map lặp.
+
+### 3.7. Pipeline C — Overlay `owl:sameAs` cho tập viwiki
+
+**Lý do chọn cách overlay thay vì sửa file gốc:**  
+Tệp nền `viwiki_extracted_100mb.ttl` có kích thước lớn; việc ghi đè toàn bộ sau mỗi lần thêm liên kết là tốn thời gian, dễ phát sinh sai khác không mong muốn. Overlay giúp thay đổi “gia tăng” (incremental), dễ kiểm soát phiên bản.
+
+**Các bước thực hiện chi tiết:**
+
+1. Chạy `build_kg_wiki/enrich_viwiki_sameas_wikidata.py`.
+2. Script quét URI `http://vi.dbpedia.org/resource/...` trong tệp nguồn.
+3. Truy vấn Wikidata theo lô để tìm QID có sitelink vi.wikipedia tương ứng.
+4. Ghi đầu ra `data_final/viwiki_sameas_wikidata_overlay.ttl` (chủ yếu triple `owl:sameAs`).
+5. Khi thử nhanh, dùng `--max-unique`; khi chạy thật, bỏ giới hạn và điều chỉnh tốc độ truy vấn để tránh giới hạn API.
+
+**Ưu điểm:** chi phí thấp, không phá vỡ dataset nền, nâng mức liên kết ngoài rõ rệt.  
+**Nhược điểm:** không tự động sửa các bất nhất schema/property của dữ liệu gốc.
+
+### 3.8. Pipeline tùy chọn — Tải phân phối DBpedia đầy đủ (Databus)
+
+Thư mục `build_kg/` có `download_data.py` để tải các gói `.ttl.bz2` quy mô lớn từ DBpedia Databus. Có thể dùng `create_subset.py` để rút tập con. Hướng này phù hợp nghiên cứu cần độ phủ rất cao, nhưng chi phí hạ tầng và thời gian xử lý vượt nhu cầu demo/luận văn thông thường.
+
+### 3.9. Nạp dữ liệu vào Fuseki và chiến lược vận hành
+
+`build_kg/import_fuseki.py` đọc mọi `*.ttl` trong `data_final/` (hoặc thư mục chỉ định bởi `DATA_DIR`) rồi nạp vào `/ds/data?default`.
+
+**Cơ chế idempotent theo dataset:** trước khi import, script kiểm tra `COUNT` tổng số bộ ba; nếu `count > 0` thì bỏ qua import tự động để tránh nạp lặp khi container khởi động lại.
+
+**Khuyến nghị vận hành theo tình huống:**
+
+- **Dựng mới từ đầu:** đặt đủ file TTL trong `data_final/`, chạy Docker Compose để `data-loader` import tự động.
+- **Bổ sung một file mới khi DB đã có dữ liệu:** dùng `build_kg_wiki/import_viwiki_to_fuseki.py --ttl-path <file>`.
+- **Cần nạp lại sạch toàn bộ:** xóa volume Fuseki rồi chạy lại stack để import lại từ `data_final/`.
+
+### 3.10. Quy trình hiệu chỉnh mapping (vòng lặp đề xuất cho luận văn)
+
+Để phần “xử lý map” rõ ràng và có thể kiểm chứng, nên mô tả theo vòng lặp sau:
+
+1. **Chọn miền thực thể ưu tiên** (ví dụ person/place) và bộ thuộc tính trọng yếu.
+2. **Khởi tạo map** trong `wdt_to_dbo.json` và `wdclass_to_dbo.json` theo nguyên tắc bảo toàn ngữ nghĩa.
+3. **Sinh bản clone** bằng `extract_wikidata_celebrity_subset.py`.
+4. **Đo chất lượng** bằng `validate_clone_core.py` (độ phủ + semantic checks + smoke queries).
+5. **Phân tích lỗi map**:
+   - thiếu map thuộc tính phổ biến,
+   - map sai miền/range,
+   - kiểu dữ liệu literal chưa tương thích.
+6. **Cập nhật file map và chạy lại** cho đến khi chỉ số đạt ngưỡng mục tiêu.
+7. **Đóng băng phiên bản map** dùng trong thực nghiệm để bảo đảm reproducibility.
 
 ---
 
@@ -363,6 +467,47 @@ Việc giữ nguyên biểu diễn Wikidata cho phép chi tiết hóa cao hơn s
 ---
 
 ## 8. Đánh giá bổ sung (ngoài mô hình năm mức)
+
+### 8.0. Đối chiếu trực tiếp theo 5 yêu cầu Vi-DBpedia
+
+Khi đối chiếu với mục tiêu "xây dựng phiên bản Vi-DBpedia tương tự DBpedia tiếng Anh", triển khai hiện tại đạt mức tốt ở phạm vi luận văn/prototype.
+
+1. **Định nghĩa ontology**
+   - **Mức đáp ứng:** Đạt.
+   - **Bằng chứng:** Có `ontology_dbpedia.ttl` trong các bộ dữ liệu triển khai; ứng dụng nạp ontology khi khởi động; route ontology hỗ trợ duyệt lớp/thuộc tính.
+
+2. **Thu thập bài viết tiếng Việt từ Wikipedia**
+   - **Mức đáp ứng:** Đạt.
+   - **Bằng chứng:** Pipeline tải dump `viwiki-latest-pages-articles.xml.bz2`, trích xuất RDF và sinh tệp TTL để nạp vào Fuseki.
+
+3. **Biến đổi dữ liệu theo chuẩn Linked Data mức 4 sao**
+   - **Mức đáp ứng:** Đạt (với điều kiện triển khai công khai để đạt đầy đủ tinh thần Web-scale).
+   - **Bằng chứng:** Dữ liệu ở dạng RDF/Turtle, dùng URI HTTP cho thực thể và ontology; có chính sách URI riêng.
+
+4. **Thiết lập liên kết tới DBpedia tiếng Anh**
+   - **Mức đáp ứng:** Đạt một phần mạnh.
+   - **Bằng chứng:** Đã có `owl:sameAs` qua nhánh clone (Wikidata -> DBpedia en/vi theo sitelink) và overlay viwiki -> Wikidata.
+   - **Nhận xét:** Độ phủ liên kết trực tiếp tới DBpedia tiếng Anh chưa đồng đều trên toàn bộ thực thể.
+
+5. **Cung cấp giao diện truy vấn qua SPARQL endpoint/terminal**
+   - **Mức đáp ứng:** Đạt.
+   - **Bằng chứng:** Có endpoint SPARQL trên Fuseki, route web `/sparql` và API `/sparql/api`, hỗ trợ truy vấn và xuất nhiều định dạng kết quả.
+
+**Kết luận ngắn:** Hệ thống đã đáp ứng đầy đủ năng lực cốt lõi của bài toán Vi-DBpedia trong bối cảnh nghiên cứu. Khoảng cách đến mức production tương đương hệ sinh thái DBpedia tiếng Anh nằm chủ yếu ở độ phủ ánh xạ ngữ nghĩa, độ phủ liên kết ngoài, quality gate tự động, và vận hành URI công khai ổn định.
+
+### 8.0.1. Ưu tiên hoàn thiện để tiệm cận production
+
+- Chuẩn hóa mạnh hơn ánh xạ thuộc tính infobox từ `dbp:*` sang `dbo:*` cho các miền thực thể chính.
+- Mở rộng coverage liên kết trực tiếp tới `http://dbpedia.org/resource/*` khi có sitelink tiếng Anh tin cậy.
+- Bổ sung kiểm định SHACL/ShEx và ngưỡng chất lượng bắt buộc trong CI trước khi phát hành dữ liệu.
+- Hoàn thiện triển khai public URI theo chính sách DNS/HTTPS/reverse-proxy để tăng mức dereference thực tế.
+
+### 8.0.2. Lộ trình hardening tăng dần
+
+- **Pha 1 (1-2 tuần):** Rà soát 20-30 thuộc tính infobox xuất hiện nhiều nhất và mở rộng mapping sang `dbo:*`; đo lại tỷ lệ truy vấn semantic thành công.
+- **Pha 2 (1 tuần):** Mở rộng linking trực tiếp sang DBpedia tiếng Anh bằng sitelink en.wikipedia; phân loại liên kết theo mức tin cậy để tránh nối nhầm thực thể.
+- **Pha 3 (1 tuần):** Tạo bộ luật SHACL cho các lớp lõi (`dbo:Person`, `dbo:Place`, `dbo:City`) và tích hợp kiểm tra tự động vào CI.
+- **Pha 4 (1 tuần):** Triển khai public endpoint ổn định (HTTPS + DNS + canonical URI), kiểm tra content negotiation và theo dõi truy vấn SPARQL theo tải thực.
 
 ### 8.1. Độ đầy đủ và nhất quán
 

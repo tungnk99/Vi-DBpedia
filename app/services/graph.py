@@ -1043,6 +1043,78 @@ class GraphService:
             logger.error(f"Ontology classes query error: {e}")
         return classes
 
+    def get_ontology_predicate_count(self, keyword: str | None = None) -> int:
+        """Đếm tổng số predicate ontology theo từ khóa."""
+        keyword_clause = ""
+        if keyword:
+            safe = keyword.replace("\\", "\\\\").replace('"', '\\"')
+            keyword_clause = f'FILTER(CONTAINS(LCASE(STR(?p)), LCASE("{safe}")))'
+        query = f"""
+        SELECT (COUNT(DISTINCT ?p) AS ?total)
+        WHERE {{
+          ?s ?p ?o .
+          FILTER(isIRI(?p))
+          FILTER(
+            CONTAINS(STR(?p), "dbpedia.org/ontology/") ||
+            CONTAINS(STR(?p), "vi.dbpedia.org/ontology/") ||
+            CONTAINS(STR(?p), "dbpedia.org/property/") ||
+            CONTAINS(STR(?p), "vi.dbpedia.org/property/")
+          )
+          {keyword_clause}
+        }}
+        """
+        try:
+            rows = list(self.graph.query(query))
+            if rows and rows[0][0] is not None:
+                return int(rows[0][0])
+        except Exception as e:
+            logger.error(f"Ontology predicate count query error: {e}")
+        return 0
+
+    def get_ontology_predicates(
+        self,
+        limit: int = 120,
+        offset: int = 0,
+        keyword: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Lấy danh sách predicate ontology và số lần sử dụng."""
+        keyword_clause = ""
+        if keyword:
+            safe = keyword.replace("\\", "\\\\").replace('"', '\\"')
+            keyword_clause = f'FILTER(CONTAINS(LCASE(STR(?p)), LCASE("{safe}")))'
+        query = f"""
+        SELECT ?p (COUNT(*) AS ?usage)
+        WHERE {{
+          ?s ?p ?o .
+          FILTER(isIRI(?p))
+          FILTER(
+            CONTAINS(STR(?p), "dbpedia.org/ontology/") ||
+            CONTAINS(STR(?p), "vi.dbpedia.org/ontology/") ||
+            CONTAINS(STR(?p), "dbpedia.org/property/") ||
+            CONTAINS(STR(?p), "vi.dbpedia.org/property/")
+          )
+          {keyword_clause}
+        }}
+        GROUP BY ?p
+        ORDER BY DESC(?usage)
+        LIMIT {limit}
+        OFFSET {offset}
+        """
+        predicates: list[dict[str, Any]] = []
+        try:
+            for row in self.graph.query(query):
+                pred_uri = str(row["p"])
+                usage_val = getattr(row, "usage", None)
+                predicates.append({
+                    "uri": pred_uri,
+                    "name": self._ontology_label_from_uri(pred_uri),
+                    "label": self._ontology_label_from_uri(pred_uri),
+                    "usage": int(usage_val) if usage_val is not None else 0,
+                })
+        except Exception as e:
+            logger.error(f"Ontology predicates query error: {e}")
+        return predicates
+
     def get_ontology_graph(
         self,
         limit_nodes: int = 120,
@@ -1283,86 +1355,93 @@ class GraphService:
 
     def get_ontology_class_detail(self, class_uri: str) -> dict[str, Any] | None:
         """Lấy chi tiết một ontology class."""
-        info_query = f"""
-        PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-        PREFIX owl:  <http://www.w3.org/2002/07/owl#>
-        SELECT (SAMPLE(?label_vi) AS ?label_vi)
-               (SAMPLE(?label_en) AS ?label_en)
-               (SAMPLE(?comment_vi) AS ?comment_vi)
-               (SAMPLE(?comment_en) AS ?comment_en)
-               (COUNT(DISTINCT ?inst) AS ?instances)
+        if not class_uri:
+            return None
+        safe_uri = class_uri.strip()
+        if not (safe_uri.startswith("http://") or safe_uri.startswith("https://")):
+            return None
+
+        # Use smaller, explicit queries because aggregate+OPTIONAL patterns
+        # are fragile across some SPARQL backends/connectors.
+        label_vi = self._get_lang(URIRef(safe_uri), RDFS.label, "vi")
+        label_en = self._get_lang(URIRef(safe_uri), RDFS.label, "en")
+        comment_vi = self._get_lang(URIRef(safe_uri), RDFS.comment, "vi")
+        comment_en = self._get_lang(URIRef(safe_uri), RDFS.comment, "en")
+
+        instances_query = f"""
+        SELECT (COUNT(DISTINCT ?inst) AS ?instances)
         WHERE {{
-          BIND(<{class_uri}> as ?c)
-          OPTIONAL {{ ?c rdfs:label ?label_vi . FILTER(lang(?label_vi) = "vi") }}
-          OPTIONAL {{ ?c rdfs:label ?label_en . FILTER(lang(?label_en) = "en") }}
-          OPTIONAL {{ ?c rdfs:comment ?comment_vi . FILTER(lang(?comment_vi) = "vi") }}
-          OPTIONAL {{ ?c rdfs:comment ?comment_en . FILTER(lang(?comment_en) = "en") }}
-          OPTIONAL {{ ?inst a ?c }}
+          ?inst a <{safe_uri}> .
         }}
         """
         parents_query = f"""
         PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-        SELECT DISTINCT ?parent WHERE {{ <{class_uri}> rdfs:subClassOf ?parent . }}
+        SELECT DISTINCT ?parent WHERE {{ <{safe_uri}> rdfs:subClassOf ?parent . }}
         ORDER BY ?parent
         """
         children_query = f"""
         PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-        SELECT DISTINCT ?child WHERE {{ ?child rdfs:subClassOf <{class_uri}> . }}
+        SELECT DISTINCT ?child WHERE {{ ?child rdfs:subClassOf <{safe_uri}> . }}
         ORDER BY ?child
         """
         examples_query = f"""
         PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-        SELECT DISTINCT ?inst (SAMPLE(?label_vi) AS ?label_vi) (SAMPLE(?label_en) AS ?label_en)
+        SELECT DISTINCT ?inst ?label_vi ?label_en
         WHERE {{
-          ?inst a <{class_uri}> .
+          ?inst a <{safe_uri}> .
           OPTIONAL {{ ?inst rdfs:label ?label_vi . FILTER(lang(?label_vi)="vi") }}
           OPTIONAL {{ ?inst rdfs:label ?label_en . FILTER(lang(?label_en)="en") }}
         }}
-        GROUP BY ?inst
         LIMIT 20
         """
         try:
-            info_rows = list(self.graph.query(info_query))
-            if not info_rows:
-                return None
-            row = info_rows[0]
-            label_vi_val = getattr(row, "label_vi", None)
-            label_en_val = getattr(row, "label_en", None)
-            comment_vi_val = getattr(row, "comment_vi", None)
-            comment_en_val = getattr(row, "comment_en", None)
-            instances_val = getattr(row, "instances", None)
-            label_vi = str(label_vi_val) if label_vi_val is not None else None
-            label_en = str(label_en_val) if label_en_val is not None else None
+            instances_rows = list(self.graph.query(instances_query))
+            instances_val = instances_rows[0][0] if instances_rows and instances_rows[0][0] is not None else 0
             detail: dict[str, Any] = {
-                "uri": class_uri,
-                "name": self._ontology_label_from_uri(class_uri),
+                "uri": safe_uri,
+                "name": self._ontology_label_from_uri(safe_uri),
                 "label_vi": label_vi,
                 "label_en": label_en,
-                "label": label_vi or label_en or self._ontology_label_from_uri(class_uri),
-                "comment_vi": str(comment_vi_val) if comment_vi_val is not None else None,
-                "comment_en": str(comment_en_val) if comment_en_val is not None else None,
+                "label": label_vi or label_en or self._ontology_label_from_uri(safe_uri),
+                "comment_vi": comment_vi,
+                "comment_en": comment_en,
                 "instances": int(instances_val) if instances_val is not None else 0,
                 "parents": [],
                 "children": [],
                 "examples": [],
             }
-            for prow in self.graph.query(parents_query):
-                p = str(prow["parent"])
-                detail["parents"].append({"uri": p, "name": self._ontology_label_from_uri(p)})
-            for crow in self.graph.query(children_query):
-                c = str(crow["child"])
-                detail["children"].append({"uri": c, "name": self._ontology_label_from_uri(c)})
-            for erow in self.graph.query(examples_query):
-                inst_uri = str(erow["inst"])
-                e_vi_val = getattr(erow, "label_vi", None)
-                e_en_val = getattr(erow, "label_en", None)
-                e_vi = str(e_vi_val) if e_vi_val is not None else None
-                e_en = str(e_en_val) if e_en_val is not None else None
-                detail["examples"].append({
-                    "uri": inst_uri,
-                    "name": inst_uri.split("/")[-1],
-                    "label": e_vi or e_en or inst_uri.split("/")[-1],
-                })
+            try:
+                for prow in self.graph.query(parents_query):
+                    p = str(prow["parent"])
+                    detail["parents"].append({"uri": p, "name": self._ontology_label_from_uri(p)})
+            except Exception as e:
+                logger.warning("Ontology parents query error for %s: %s", safe_uri, e)
+
+            try:
+                for crow in self.graph.query(children_query):
+                    c = str(crow["child"])
+                    detail["children"].append({"uri": c, "name": self._ontology_label_from_uri(c)})
+            except Exception as e:
+                logger.warning("Ontology children query error for %s: %s", safe_uri, e)
+
+            seen_examples: set[str] = set()
+            try:
+                for erow in self.graph.query(examples_query):
+                    inst_uri = str(erow["inst"])
+                    if inst_uri in seen_examples:
+                        continue
+                    seen_examples.add(inst_uri)
+                    e_vi_val = getattr(erow, "label_vi", None)
+                    e_en_val = getattr(erow, "label_en", None)
+                    e_vi = str(e_vi_val) if e_vi_val is not None else None
+                    e_en = str(e_en_val) if e_en_val is not None else None
+                    detail["examples"].append({
+                        "uri": inst_uri,
+                        "name": inst_uri.split("/")[-1],
+                        "label": e_vi or e_en or inst_uri.split("/")[-1],
+                    })
+            except Exception as e:
+                logger.warning("Ontology examples query error for %s: %s", safe_uri, e)
             return detail
         except Exception as e:
             logger.error(f"Ontology class detail query error: {e}")
